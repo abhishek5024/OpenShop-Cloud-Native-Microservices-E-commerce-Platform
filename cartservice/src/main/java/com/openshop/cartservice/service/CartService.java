@@ -1,26 +1,20 @@
 package com.openshop.cartservice.service;
 
+import com.openshop.cartservice.client.ProductClient;
 import com.openshop.cartservice.dto.ProductResponse;
+import com.openshop.cartservice.exception.UnauthorizedException;
 import com.openshop.cartservice.model.Cart;
 import com.openshop.cartservice.model.CartItem;
 import com.openshop.cartservice.repository.CartRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 @Service
 @RequiredArgsConstructor
 public class CartService {
 
-    // URL of the productservice (update with actual host/port if needed)
-    private static final String PRODUCT_SERVICE_URL = "http://localhost:8082/api/products/{id}";
-
-    private final RestTemplate restTemplate = new RestTemplate();
-
+    private final ProductClient productClient;
     private final CartRepository cartRepository;
 
     @Transactional
@@ -32,20 +26,8 @@ public class CartService {
     @Transactional
     public Cart addItem(Long userId, CartItem item) {
         // Fetch product details from productservice before adding to cart
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("X-User-Id", userId.toString());
+        ProductResponse product = productClient.getProductById(item.getProductId(), userId.toString(), "cart-service");
         
-        HttpEntity<Void> request = new HttpEntity<>(headers);
-        
-        ResponseEntity<ProductResponse> response = restTemplate.exchange(
-                PRODUCT_SERVICE_URL,
-                org.springframework.http.HttpMethod.GET,
-                request,
-                ProductResponse.class,
-                item.getProductId()
-        );
-
-        ProductResponse product = response.getBody();
         if (product == null || product.getStatus() == null || !product.getStatus().equals("ACTIVE")) {
             throw new IllegalArgumentException("Product not available or does not exist");
         }
@@ -62,6 +44,15 @@ public class CartService {
     @Transactional
     public Cart removeItem(Long userId, Long itemId) {
         Cart cart = getCartByUserId(userId);
+        
+        // Verify that the item belongs to this user's cart
+        boolean itemExists = cart.getItems().stream()
+                .anyMatch(i -> i.getId().equals(itemId));
+        
+        if (!itemExists) {
+            throw new UnauthorizedException("Cart item does not belong to your cart or does not exist");
+        }
+        
         cart.getItems().removeIf(i -> i.getId().equals(itemId));
         return cartRepository.save(cart);
     }

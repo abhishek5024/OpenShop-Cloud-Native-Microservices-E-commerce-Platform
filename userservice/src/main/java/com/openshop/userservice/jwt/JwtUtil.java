@@ -24,7 +24,7 @@ public class JwtUtil {
     private static final Logger logger = LoggerFactory.getLogger(JwtUtil.class);
 
     private final String SECRET_KEY = "q09hQkwBA5H1SKELTBwDSaKYsr5Jaep4d8PBXTjSGGk=";
-    private static final long TOKEN_VALIDITY = 1000L * 60L * 60L * 10L; // 10 hours
+    private static final long TOKEN_VALIDITY = 1000L * 60L * 30L; // 30 minutes - reduced from 10 hours for security
 
 
     /**

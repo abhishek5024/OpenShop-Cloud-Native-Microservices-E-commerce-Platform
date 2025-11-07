@@ -44,23 +44,24 @@ public class JwtRequestFilter extends AbstractGatewayFilterFactory<JwtRequestFil
         return (exchange, chain) -> {
             ServerHttpRequest request = exchange.getRequest();
             String path = request.getURI().getPath();
+            String method = request.getMethod().toString();
 
             // 1️⃣ Skip authentication for public/auth endpoints
             if (path.contains("/api/auth/") || path.contains("/actuator")) {
+                log.debug("🔓 Public endpoint accessed: {} {}", method, path);
                 return chain.filter(exchange);
             }
 
             // 2️⃣ Extract Authorization header
             String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-                log.warn("Missing or invalid Authorization header");
+                log.warn("⚠️  AUTHENTICATION FAILED: Missing or invalid Authorization header for {} {}", method, path);
                 exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
                 return exchange.getResponse().setComplete();
             }
 
             // 3️⃣ Parse and validate token
             String token = authHeader.substring(7);
-
 
             try {
                 Claims claims = Jwts.parser().verifyWith(getSigningKey())
@@ -71,7 +72,8 @@ public class JwtRequestFilter extends AbstractGatewayFilterFactory<JwtRequestFil
                 Object userIdObj = claims.get("userId");
                 String userId = userIdObj != null ? String.valueOf(userIdObj) : null;
 
-                log.debug("Valid token for user: {}, role: {}, userId: {}", username, role, userId);
+                log.info("🔐 JWT VALIDATED | User: {} | Role: {} | UserID: {} | Path: {} {}", 
+                    username, role, userId, method, path);
 
                 // 4️⃣ Forward user info as headers
                 ServerHttpRequest.Builder requestBuilder = request.mutate()
@@ -86,14 +88,20 @@ public class JwtRequestFilter extends AbstractGatewayFilterFactory<JwtRequestFil
 
                 // Role-based access enforcement
                 if (!isAuthorized(path, role)) {
+                    log.warn("🚫 AUTHORIZATION DENIED | User: {} | Role: {} | Path: {} {} | Reason: Insufficient permissions", 
+                        username, role, method, path);
                     exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
                     return exchange.getResponse().setComplete();
                 }
 
+                log.info("✅ ACCESS GRANTED | User: {} | Role: {} | Path: {} {}", 
+                    username, role, method, path);
+
                 return chain.filter(exchange.mutate().request(mutatedRequest).build());
 
             } catch (JwtException e) {
-                log.error("Invalid or expired JWT token: {}", e.getMessage());
+                log.error("❌ JWT VALIDATION FAILED | Path: {} {} | Error: {} | Token: {}", 
+                    method, path, e.getMessage(), token.substring(0, Math.min(20, token.length())) + "...");
                 exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
                 return exchange.getResponse().setComplete();
             }
@@ -109,25 +117,26 @@ public class JwtRequestFilter extends AbstractGatewayFilterFactory<JwtRequestFil
             return true; // Fine-grained control should be in the service itself
         }
         if (path.startsWith("/api/cart/")) {
-            return role.equals("USER") || role.equals("ADMIN");
+            return role.equals("CUSTOMER") || role.equals("ADMIN");
         }
         if (path.startsWith("/api/orders/")) {
-            return role.equals("USER") || role.equals("ADMIN");
+            return role.equals("CUSTOMER") || role.equals("ADMIN");
         }
         if (path.startsWith("/api/payments/")) {
-            return role.equals("USER") || role.equals("ADMIN");
+            return role.equals("CUSTOMER") || role.equals("ADMIN");
         }
         if (path.startsWith("/api/inventory/")) {
             return role.equals("SELLER") || role.equals("ADMIN");
         }
         if (path.startsWith("/api/notifications/")) {
-            return role.equals("ADMIN");
+            // Allow customers to view their notifications, ADMIN for all
+            return role.equals("CUSTOMER") || role.equals("ADMIN");
         }
         if (path.startsWith("/api/users/")) {
-            return true; // Users can access their own profile
+            return true; // Users can access their own profile, authorization at service level
         }
         if (path.startsWith("/api/shipping/")) {
-            return role.equals("USER") || role.equals("ADMIN");
+            return role.equals("CUSTOMER") || role.equals("ADMIN");
         }
 
         return true;

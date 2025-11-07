@@ -1,0 +1,20 @@
+meta {
+  name: Customer Checks His Orders
+  type: http
+  seq: 13
+}
+
+get {
+  url: http://localhost:8080/api/orders/user
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiVVNFUiIsInVzZXJJZCI6Miwic3ViIjoiam9obl9kb2UiLCJpYXQiOjE3NjI1MDkwMTMsImV4cCI6ODExMDA5MjI1MTE5MTM0NX0.ifXhy5YFNe9dbyu4BPMEOkkd5Ze2hNLg-mMGljUjWmM
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

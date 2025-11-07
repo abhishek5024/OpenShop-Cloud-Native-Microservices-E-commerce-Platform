@@ -46,7 +46,7 @@ public class UserServiceImpl implements UserService {
 
             String encodedPassword = passwordEncoder.encode(user.getPassword());
             user.setPassword(encodedPassword);
-            if(user.getRole() == null) user.setRole(Role.USER);
+            if(user.getRole() == null) user.setRole(Role.CUSTOMER);
             User savedUser = userRepository.save(user);
 
             logger.info("User registered successfully with username: {}", user.getUsername());

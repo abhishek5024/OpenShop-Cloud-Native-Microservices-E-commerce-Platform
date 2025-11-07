@@ -1,15 +1,12 @@
 package com.openshop.cartservice.controller;
 
+import com.openshop.cartservice.client.OrderClient;
 import com.openshop.cartservice.model.Cart;
 import com.openshop.cartservice.model.CartItem;
 import com.openshop.cartservice.service.CartService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestTemplate;
 
 @RestController
 @RequestMapping("/api/cart")
@@ -17,7 +14,7 @@ import org.springframework.web.client.RestTemplate;
 public class CartController {
 
     private final CartService cartService;
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final OrderClient orderClient;
 
     @GetMapping
     public Cart getCart(@RequestHeader("X-User-Id") Long userId) {
@@ -49,29 +46,14 @@ public class CartController {
             return ResponseEntity.badRequest().body("Cart is empty. Cannot checkout.");
         }
 
-        // Send cart to OrderService with user context headers
-        String orderServiceUrl = "http://localhost:8083/api/orders/placeCart";
-        
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("X-User-Id", userId.toString());
-        if (username != null) {
-            headers.set("X-User-Name", username);
+        try {
+            // Send cart to OrderService with user context headers
+            // Note: OrderService will clear the cart after successful order placement
+            String result = orderClient.placeCartOrder(cart, userId.toString(), username, role);
+            
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Failed to place order: " + e.getMessage());
         }
-        if (role != null) {
-            headers.set("X-User-Role", role);
-        }
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        
-        HttpEntity<Cart> request = new HttpEntity<>(cart, headers);
-        
-        ResponseEntity<String> response =
-                restTemplate.postForEntity(orderServiceUrl, request, String.class);
-
-        // Clear the cart if order placement succeeds
-        if (response.getStatusCode().is2xxSuccessful()) {
-            cartService.clearCart(userId);
-        }
-
-        return response;
     }
 }

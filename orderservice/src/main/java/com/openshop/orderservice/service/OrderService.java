@@ -6,6 +6,7 @@ import com.openshop.orderservice.model.OrderItem;
 import com.openshop.orderservice.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.camel.ProducerTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -14,7 +15,9 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -23,12 +26,15 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderService {
     private final OrderRepository orderRepository;
-    private final OrderSagaOrchestrator orderSagaOrchestrator;
+    private final ProducerTemplate camelProducerTemplate;
     private final RestTemplate restTemplate;
     
-    private static final String CART_SERVICE_CLEAR_URL = "http://localhost:8085/api/cart/clear";
+    @org.springframework.beans.factory.annotation.Value("${cart.service.url:http://cart-service:8085}")
+    private String cartServiceUrl;
 
     public Order placeCartOrder(CartDTO cart) {
+        log.info("Placing order for user: {} with {} items", cart.getUserId(), cart.getItems().size());
+        
         // Create OrderItem objects from cart items
         List<OrderItem> orderItems = cart.getItems().stream()
             .map(item -> OrderItem.builder()
@@ -48,18 +54,49 @@ public class OrderService {
             .items(orderItems)
             .build();
 
-        // Save order first
+        // Save order first to generate ID
         orderRepository.save(order);
+        
+        log.info("Order created with ID: {}, sending to Camel saga", order.getId());
 
-        // Pass order to orchestrator for saga flow
-        Order confirmedOrder = orderSagaOrchestrator.placeOrderSaga(order);
+        // Prepare headers for Camel route
+        Map<String, Object> headers = new HashMap<>();
+        headers.put("orderId", order.getId());
+        headers.put("userId", order.getUserId());
         
-        // Clear cart only if order is confirmed
-        if ("CONFIRMED".equals(confirmedOrder.getStatus())) {
-            clearCart(cart.getUserId());
+        try {
+            // Send order to Camel saga route
+            Order confirmedOrder = camelProducerTemplate.requestBodyAndHeaders(
+                "direct:placeOrderSaga",
+                order,
+                headers,
+                Order.class
+            );
+            
+            log.info("Order saga completed with status: {}", confirmedOrder.getStatus());
+            
+            // Clear cart only if order is confirmed
+            if ("CONFIRMED".equals(confirmedOrder.getStatus())) {
+                clearCart(cart.getUserId());
+            }
+            
+            return confirmedOrder;
+            
+        } catch (Exception e) {
+            log.error("Order saga failed for order: {}", order.getId(), e);
+            
+            // Fetch updated order from database (saga may have updated it)
+            Order failedOrder = orderRepository.findById(order.getId())
+                .orElse(order);
+            
+            // If status wasn't set by saga, mark as failed
+            if ("CREATED".equals(failedOrder.getStatus())) {
+                failedOrder.setStatus("FAILED");
+                orderRepository.save(failedOrder);
+            }
+            
+            throw new RuntimeException("Order placement failed: " + e.getMessage(), e);
         }
-        
-        return confirmedOrder;
     }
     
     private void clearCart(Long userId) {
@@ -68,10 +105,12 @@ public class OrderService {
             
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-User-Id", userId.toString());
+            headers.set("X-Service-Name", "order-service");
             
             HttpEntity<Void> request = new HttpEntity<>(headers);
             
-            restTemplate.exchange(CART_SERVICE_CLEAR_URL, HttpMethod.DELETE, request, Void.class);
+            String clearUrl = cartServiceUrl + "/api/cart/clear";
+            restTemplate.exchange(clearUrl, HttpMethod.DELETE, request, Void.class);
             log.info("Cart cleared successfully for user: {}", userId);
         } catch (RestClientException e) {
             // Don't fail the order if cart clearing fails

@@ -1,0 +1,189 @@
+version: '3.8'
+
+services:
+  # User Service
+  user-service:
+    build:
+      context: ./userservice
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Inventory Service
+  inventory-service:
+    build:
+      context: ./inventoryservice
+      dockerfile: Dockerfile
+    ports:
+      - "8086:8086"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8086/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Product Service
+  product-service:
+    build:
+      context: ./productservice
+      dockerfile: Dockerfile
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - INVENTORY_SERVICE_URL=http://inventory-service:8086
+    depends_on:
+      - inventory-service
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./paymentservice
+      dockerfile: Dockerfile
+    ports:
+      - "8084:8086"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8086/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Order Service
+  order-service:
+    build:
+      context: ./orderservice
+      dockerfile: Dockerfile
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - PAYMENT_SERVICE_URL=http://payment-service:8086
+      - INVENTORY_SERVICE_URL=http://inventory-service:8086
+    depends_on:
+      - payment-service
+      - inventory-service
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Cart Service
+  cart-service:
+    build:
+      context: ./cartservice
+      dockerfile: Dockerfile
+    ports:
+      - "8085:8085"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - PRODUCT_SERVICE_URL=http://product-service:8082
+      - ORDER_SERVICE_URL=http://order-service:8083
+    depends_on:
+      - product-service
+      - order-service
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Notification Service
+  notification-service:
+    build:
+      context: ./notificationservice
+      dockerfile: Dockerfile
+    ports:
+      - "8087:8087"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8087/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Shipping Service
+  shipping-service:
+    build:
+      context: ./shippingservice
+      dockerfile: Dockerfile
+    ports:
+      - "8088:8088"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./apigateway
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=default
+      - USER_SERVICE_URL=http://user-service:8081
+      - PRODUCT_SERVICE_URL=http://product-service:8082
+      - ORDER_SERVICE_URL=http://order-service:8083
+      - CART_SERVICE_URL=http://cart-service:8085
+      - INVENTORY_SERVICE_URL=http://inventory-service:8086
+      - PAYMENT_SERVICE_URL=http://payment-service:8086
+      - NOTIFICATION_SERVICE_URL=http://notification-service:8087
+      - SHIPPING_SERVICE_URL=http://shipping-service:8088
+    depends_on:
+      - user-service
+      - product-service
+      - order-service
+      - cart-service
+      - inventory-service
+      - payment-service
+      - notification-service
+      - shipping-service
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+networks:
+  openshop-network:
+    driver: bridge

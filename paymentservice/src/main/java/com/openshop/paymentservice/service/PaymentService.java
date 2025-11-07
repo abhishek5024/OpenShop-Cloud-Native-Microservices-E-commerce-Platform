@@ -2,30 +2,25 @@ package com.openshop.paymentservice.service;
 
 import com.openshop.paymentservice.model.Payment;
 import com.openshop.paymentservice.repository.PaymentRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
+import org.apache.camel.ProducerTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
-    private final RestTemplate restTemplate;
-    
-    private static final String ORDER_SERVICE_COMPENSATE_URL = "http://localhost:8083/api/orders/compensate";
-
-    public PaymentService(PaymentRepository paymentRepository, RestTemplate restTemplate) {
-        this.paymentRepository = paymentRepository;
-        this.restTemplate = restTemplate;
-    }
+    private final ProducerTemplate camelProducerTemplate;
 
     // 1️⃣ Start payment with idempotency support
     @Transactional
@@ -62,7 +57,7 @@ public class PaymentService {
         return paymentRepository.save(payment);
     }
 
-    // 3️⃣ Mark payment as failed and trigger compensation
+    // 3️⃣ Mark payment as failed and trigger compensation via Camel
     public Payment failPayment(UUID orderId) {
         Payment payment = paymentRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new RuntimeException("No payment found"));
@@ -71,30 +66,37 @@ public class PaymentService {
         payment.setTimestamp(LocalDateTime.now());
         Payment savedPayment = paymentRepository.save(payment);
         
-        // Trigger compensation in Order Service
-        log.warn("Payment failed for order: {}. Triggering compensation saga.", orderId);
+        // Trigger compensation in Order Service via Camel
+        log.warn("Payment failed for order: {}. Triggering compensation saga via Camel.", orderId);
         triggerCompensation(orderId, payment.getUserId());
         
         return savedPayment;
     }
     
-    // Trigger compensation saga in Order Service
+    /**
+     * Trigger compensation saga in Order Service using Apache Camel
+     * This uses Camel's resilient routing with retry logic and error handling
+     */
     private void triggerCompensation(UUID orderId, Long userId) {
+        Map<String, Object> headers = new HashMap<>();
+        headers.put("orderId", orderId);
+        headers.put("userId", userId);
+        
         try {
-            String compensateUrl = ORDER_SERVICE_COMPENSATE_URL + "/" + orderId;
+            log.info("Sending compensation trigger to Camel route for order: {}", orderId);
             
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("X-User-Id", String.valueOf(userId));
-            headers.set("X-Correlation-ID", orderId.toString());
-            headers.set("X-Compensation-Trigger", "PAYMENT_FAILURE");
+            // Send async via Camel (non-blocking)
+            // Camel route handles retry, error handling, and DLQ
+            camelProducerTemplate.sendBodyAndHeaders(
+                "direct:triggerCompensation",
+                null,
+                headers
+            );
             
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-            
-            log.info("Triggering compensation for order: {} due to payment failure", orderId);
-            restTemplate.postForEntity(compensateUrl, entity, String.class);
-            log.info("Compensation triggered successfully for order: {}", orderId);
+            log.info("Compensation trigger sent successfully to Camel for order: {}", orderId);
         } catch (Exception e) {
-            log.error("CRITICAL: Failed to trigger compensation for order: {} - manual intervention required", orderId, e);
+            log.error("ERROR: Failed to send compensation trigger to Camel for order: {}", orderId, e);
+            // Camel route will handle retries and DLQ
         }
     }
 

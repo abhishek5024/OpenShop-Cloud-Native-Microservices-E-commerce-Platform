@@ -5,11 +5,16 @@ meta {
 }
 
 get {
-  url: 
+  url: http://localhost:8080/api/payments/d87d3787-3a5f-46d4-a98a-cb7a64d521ff?
   body: none
-  auth: inherit
+  auth: bearer
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiVVNFUiIsInN1YiI6ImpvaG5fZG9lIiwiaWF0IjoxNzYyNDI3NjE3LCJleHAiOjgxMDcxNjIwMTQyMzUzNDV9.pilQ7wbEKi2xP1l3A384-rcTKUxzhRSWkX_YYxNTkkk
 }
 
 settings {
   encodeUrl: true
+  timeout: 0
 }

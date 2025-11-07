@@ -4,12 +4,27 @@ meta {
   seq: 11
 }
 
-get {
-  url: 
+post {
+  url: http://localhost:8080/api/payments/process/18a62452-693e-4707-b17f-b013d8fef46a?success=false
   body: none
-  auth: inherit
+  auth: bearer
+}
+
+params:query {
+  success: false
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiVVNFUiIsInN1YiI6ImpvaG5fZG9lIiwiaWF0IjoxNzYyMzY0OTM2LCJleHAiOjgxMDQ5MDU1MDk2NDczNDV9.NsGHaUS3uV1RjNrx43iCWY_e82sOmnYmHXCYIXTxdzA
+}
+
+body:json {
+  {
+    
+  }
 }
 
 settings {
   encodeUrl: true
+  timeout: 0
 }
