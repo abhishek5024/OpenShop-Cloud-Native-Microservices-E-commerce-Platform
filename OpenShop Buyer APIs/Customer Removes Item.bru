@@ -1,0 +1,20 @@
+meta {
+  name: Customer Removes Item
+  type: http
+  seq: 7
+}
+
+delete {
+  url: http://localhost:8080/api/cart/2/remove/3
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiVVNFUiIsInN1YiI6ImpvaG5fZG9lIiwiaWF0IjoxNzYyMzY0OTM2LCJleHAiOjgxMDQ5MDU1MDk2NDczNDV9.NsGHaUS3uV1RjNrx43iCWY_e82sOmnYmHXCYIXTxdzA
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

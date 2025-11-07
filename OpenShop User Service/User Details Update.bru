@@ -1,0 +1,30 @@
+meta {
+  name: User Details Update
+  type: http
+  seq: 9
+}
+
+put {
+  url: http://localhost:8080/api/users/me
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJqb2huX2RvZSIsImlhdCI6MTc2MjMzODI3NywiZXhwIjo4MTAzOTQ1NzU3OTYzMzQ1fQ.MSatWU1_Y93JgK9YExMkw-j2n0IUq9htNZgKnGDU7B4
+}
+
+body:json {
+  {
+    "username":"john_doe",
+    "name": "John James",
+    "email": "john@example.com",
+    "password": "mypassword123"
+  }
+  
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

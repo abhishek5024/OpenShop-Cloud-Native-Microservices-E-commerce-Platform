@@ -1,0 +1,27 @@
+meta {
+  name: User Registration
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:8080/api/auth/register
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "username":"john_doe1",
+    "name": "John Doe",
+    "email": "john@example1.com",
+    "password": "mypassword123",
+    "role": "SELLE"
+  }
+  
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

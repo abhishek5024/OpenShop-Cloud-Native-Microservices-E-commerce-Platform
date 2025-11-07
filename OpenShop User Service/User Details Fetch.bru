@@ -1,0 +1,26 @@
+meta {
+  name: User Details Fetch
+  type: http
+  seq: 4
+}
+
+put {
+  url: http://localhost:8080/api/users/me
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc2MDg5NzY5NiwiZXhwIjo4MDUyMDg0ODM3MTAzMzQ1fQ.51liPcB9vXIzvMdSNlLGSBD6FJAlOjnS_W5pkvOMOQM
+}
+
+body:json {
+  {
+    "name": "John James"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

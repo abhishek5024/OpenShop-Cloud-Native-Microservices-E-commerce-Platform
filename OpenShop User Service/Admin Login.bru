@@ -1,0 +1,23 @@
+meta {
+  name: Admin Login
+  type: http
+  seq: NaN
+}
+
+post {
+  url: http://localhost:8080/api/auth/login
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "username":"admin",
+    "password":"pwd"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

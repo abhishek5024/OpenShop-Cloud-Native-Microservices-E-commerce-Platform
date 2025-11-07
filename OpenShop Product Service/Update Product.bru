@@ -1,0 +1,37 @@
+meta {
+  name: Update Product
+  type: http
+  seq: 8
+}
+
+put {
+  url: http://localhost:8080/api/products/update/c9714ca1-61f6-4476-90ed-a26df0c97166
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-User-Id: 2
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiU0VMTEVSIiwic3ViIjoicHJvZHVjdF9zZWxsZXIiLCJpYXQiOjE3NjIzNjE5MjcsImV4cCI6ODEwNDc5NzE3MzkxMTM0NX0.ISbv7An6kTU6rz-I-ABmWlOfaKr7IRP2NGY-WwimNhc
+}
+
+body:json {
+  {
+    "name": "iPhone 18",
+    "description": "Apple smartphone",
+    "category": "Electronics",
+    "price": 7,
+    "currency": "INR",
+    "sku": "APL-IP16-001",
+    "sellerId":"2"
+  }
+  
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

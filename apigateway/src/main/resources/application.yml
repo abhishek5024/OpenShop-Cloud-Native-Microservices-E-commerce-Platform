@@ -1,0 +1,104 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: apigateway
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # ---------------------------
+            # User Service (Public Routes)
+            # ---------------------------
+            - id: user-service
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - AddRequestHeader=X-Gateway, SpringCloudGateway
+
+            # ---------------------------
+            # Protected User Routes
+            # ---------------------------
+            - id: user-service-protected
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/users/**
+              filters:
+                - name: JwtRequestFilter
+
+            # ---------------------------
+            # Product Service
+            # ---------------------------
+            - id: product-service
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/products/**
+              filters:
+                - JwtRequestFilter
+
+            # ---------------------------
+            # Order Service
+            # ---------------------------
+            - id: order-service
+              uri: http://localhost:8083
+              predicates:
+                - Path=/api/orders/**
+              filters:
+                - JwtRequestFilter
+
+            # ---------------------------
+            # Inventory Service
+            # ---------------------------
+            - id: inventory-service
+              uri: http://localhost:8086
+              predicates:
+                - Path=/api/inventory/**
+              filters:
+                - JwtRequestFilter
+
+            # ---------------------------
+            # Cart Service
+            # ---------------------------
+            - id: cart-service
+              uri: http://localhost:8085
+              predicates:
+                - Path=/api/cart/**
+              filters:
+                - JwtRequestFilter
+
+            # ---------------------------
+            # Payment Service
+            # ---------------------------
+            - id: payment-service
+              uri: http://localhost:8084
+              predicates:
+                - Path=/api/payments/**
+              filters:
+                - JwtRequestFilter
+
+            # ---------------------------
+            # Shipping Service
+            # ---------------------------
+            - id: shipping-service
+              uri: http://localhost:8088
+              predicates:
+                - Path=/api/shipping/**
+              filters:
+                - JwtRequestFilter
+
+            # ---------------------------
+            # Notification Service
+            # ---------------------------
+            - id: notification-service
+              uri: http://localhost:8087
+              predicates:
+                - Path=/api/notifications/**
+              filters:
+                - JwtRequestFilter
+
+jwt:
+  secret: q09hQkwBA5H1SKELTBwDSaKYsr5Jaep4d8PBXTjSGGk=

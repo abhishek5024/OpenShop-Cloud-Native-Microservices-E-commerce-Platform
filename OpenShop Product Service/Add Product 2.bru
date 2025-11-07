@@ -1,0 +1,32 @@
+meta {
+  name: Add Product 2
+  type: http
+  seq: 11
+}
+
+post {
+  url: http://localhost:8080/api/products
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiU0VMTEVSIiwic3ViIjoicHJvZHVjdF9zZWxsZXIiLCJpYXQiOjE3NjIzNjE5MjcsImV4cCI6ODEwNDc5NzE3MzkxMTM0NX0.ISbv7An6kTU6rz-I-ABmWlOfaKr7IRP2NGY-WwimNhc
+}
+
+body:json {
+  {
+    "name": "Samsung Galaxy S25",
+    "description": "Latest Samsung flagship smartphone",
+    "category": "Electronics",
+    "price": 74999,
+    "currency": "INR",
+    "sku": "SMSNG-GS25-001",
+    "sellerId": "3"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

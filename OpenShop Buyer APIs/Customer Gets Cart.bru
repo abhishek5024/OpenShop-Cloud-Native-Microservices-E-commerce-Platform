@@ -1,0 +1,20 @@
+meta {
+  name: Customer Gets Cart
+  type: http
+  seq: 6
+}
+
+get {
+  url: http://localhost:8080/api/cart
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiVVNFUiIsInVzZXJJZCI6Miwic3ViIjoiam9obl9kb2UiLCJpYXQiOjE3NjI0OTMzMDEsImV4cCI6ODEwOTUyNjYxOTczMTM0NX0.GXiCYiibD3qzassAJYmjUDRVzZVhfd6KAmpVYV0uL6s
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,26 @@
+meta {
+  name: Seller Registration
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:8080/api/auth/register
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "username":"product_seller",
+    "name": "SGTM",
+    "email": "ps@example.com",
+    "password": "pwd",
+    "role":"SELLER"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
