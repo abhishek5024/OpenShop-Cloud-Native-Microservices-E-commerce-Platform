@@ -1,6 +1,7 @@
 package com.openshop.inventoryservice.service;
 
 import com.openshop.inventoryservice.client.ProductClient;
+import com.openshop.inventoryservice.dto.ProductDTO;
 import com.openshop.inventoryservice.dto.InventoryRequest;
 import com.openshop.inventoryservice.model.Inventory;
 import com.openshop.inventoryservice.repository.InventoryRepository;
@@ -43,17 +44,17 @@ public class InventoryService {
         UUID pid = UUID.fromString(req.getProductId());
         
         // Get product details including seller ID
-        ProductClient.ProductDTO product = productClient.getProductDetails(req.getProductId());
+        ProductDTO product = productClient.getProductDetails(req.getProductId());
         if (product == null) {
             throw new IllegalArgumentException("Cannot add stock: Product does not exist with id " + req.getProductId());
         }
         
         // If user is a SELLER, verify they own the product
-        if ("SELLER".equalsIgnoreCase(role) && userId != null) {
-            if (product.getSellerId() == null || !product.getSellerId().equals(userId)) {
-                throw new RuntimeException("Unauthorized: You can only modify inventory for your own products");
-            }
+        if ("SELLER".equalsIgnoreCase(role) && userId != null &&
+                (product.getSellerId() == null || !product.getSellerId().equals(userId))) {
+            throw new RuntimeException("Unauthorized: You can only modify inventory for your own products");
         }
+
         
         Inventory inv = inventoryRepository.findByProductId(pid)
                 .orElse(Inventory.builder().productId(pid).quantity(0).build());

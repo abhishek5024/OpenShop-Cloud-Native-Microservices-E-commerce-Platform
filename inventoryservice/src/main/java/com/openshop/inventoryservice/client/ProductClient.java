@@ -1,5 +1,6 @@
 package com.openshop.inventoryservice.client;
 
+import com.openshop.inventoryservice.dto.ProductDTO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -72,40 +73,18 @@ public class ProductClient {
                 
                 // Handle sellerId as either Integer or Long
                 Object sellerIdObj = body.get("sellerId");
-                if (sellerIdObj instanceof Integer) {
-                    product.setSellerId(((Integer) sellerIdObj).longValue());
-                } else if (sellerIdObj instanceof Long) {
-                    product.setSellerId((Long) sellerIdObj);
+                if (sellerIdObj instanceof Integer integer) {
+                    product.setSellerId(integer.longValue());
+                } else if (sellerIdObj instanceof Long l) {
+                    product.setSellerId(l);
                 }
-                
+
                 return product;
             }
             return null;
         } catch (Exception e) {
             log.error("Error fetching product details for productId: {}", productId, e);
             return null;
-        }
-    }
-
-    // DTO class for product details
-    public static class ProductDTO {
-        private String productId;
-        private Long sellerId;
-
-        public String getProductId() {
-            return productId;
-        }
-
-        public void setProductId(String productId) {
-            this.productId = productId;
-        }
-
-        public Long getSellerId() {
-            return sellerId;
-        }
-
-        public void setSellerId(Long sellerId) {
-            this.sellerId = sellerId;
         }
     }
 }
