@@ -1,9 +1,13 @@
 version: '3.8'
 
 services:
-  # PostgreSQL Databases
+  # ============================================================================
+  # PostgreSQL Database Services
+  # ============================================================================
+  
   postgres-user:
     image: postgres:15-alpine
+    container_name: postgres-user-db
     environment:
       POSTGRES_DB: userdb
       POSTGRES_USER: openshop
@@ -19,9 +23,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   postgres-product:
     image: postgres:15-alpine
+    container_name: postgres-product-db
     environment:
       POSTGRES_DB: productdb
       POSTGRES_USER: openshop
@@ -37,9 +43,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   postgres-order:
     image: postgres:15-alpine
+    container_name: postgres-order-db
     environment:
       POSTGRES_DB: orderdb
       POSTGRES_USER: openshop
@@ -55,9 +63,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   postgres-cart:
     image: postgres:15-alpine
+    container_name: postgres-cart-db
     environment:
       POSTGRES_DB: cartdb
       POSTGRES_USER: openshop
@@ -73,9 +83,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   postgres-inventory:
     image: postgres:15-alpine
+    container_name: postgres-inventory-db
     environment:
       POSTGRES_DB: inventorydb
       POSTGRES_USER: openshop
@@ -91,9 +103,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   postgres-payment:
     image: postgres:15-alpine
+    container_name: postgres-payment-db
     environment:
       POSTGRES_DB: paymentdb
       POSTGRES_USER: openshop
@@ -109,9 +123,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   postgres-notification:
     image: postgres:15-alpine
+    container_name: postgres-notification-db
     environment:
       POSTGRES_DB: notificationdb
       POSTGRES_USER: openshop
@@ -127,9 +143,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   postgres-shipping:
     image: postgres:15-alpine
+    container_name: postgres-shipping-db
     environment:
       POSTGRES_DB: shippingdb
       POSTGRES_USER: openshop
@@ -145,12 +163,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
-  # User Service
+  # ============================================================================
+  # Microservices
+  # ============================================================================
+
   user-service:
     build:
       context: ./userservice
       dockerfile: Dockerfile
+    container_name: user-service
     ports:
       - "8081:8081"
     environment:
@@ -158,6 +181,8 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-user:5432/userdb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-user:
         condition: service_healthy
@@ -168,12 +193,14 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # Inventory Service
   inventory-service:
     build:
       context: ./inventoryservice
       dockerfile: Dockerfile
+    container_name: inventory-service
     ports:
       - "8086:8086"
     environment:
@@ -181,6 +208,8 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-inventory:5432/inventorydb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-inventory:
         condition: service_healthy
@@ -191,12 +220,14 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # Product Service
   product-service:
     build:
       context: ./productservice
       dockerfile: Dockerfile
+    container_name: product-service
     ports:
       - "8082:8082"
     environment:
@@ -205,11 +236,13 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-product:5432/productdb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-product:
         condition: service_healthy
       inventory-service:
-        condition: service_started
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -217,51 +250,60 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # Payment Service
   payment-service:
     build:
       context: ./paymentservice
       dockerfile: Dockerfile
+    container_name: payment-service
     ports:
-      - "8084:8086"
+      - "8084:8084"
     environment:
       - SPRING_PROFILES_ACTIVE=default
+      - SERVER_PORT=8084
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-payment:5432/paymentdb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-payment:
         condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8086/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8084/actuator/health"]
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # Order Service
   order-service:
     build:
       context: ./orderservice
       dockerfile: Dockerfile
+    container_name: order-service
     ports:
       - "8083:8083"
     environment:
       - SPRING_PROFILES_ACTIVE=default
-      - PAYMENT_SERVICE_URL=http://payment-service:8086
+      - PAYMENT_SERVICE_URL=http://payment-service:8084
       - INVENTORY_SERVICE_URL=http://inventory-service:8086
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-order:5432/orderdb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-order:
         condition: service_healthy
       payment-service:
-        condition: service_started
+        condition: service_healthy
       inventory-service:
-        condition: service_started
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -269,12 +311,14 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # Cart Service
   cart-service:
     build:
       context: ./cartservice
       dockerfile: Dockerfile
+    container_name: cart-service
     ports:
       - "8085:8085"
     environment:
@@ -284,13 +328,15 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-cart:5432/cartdb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-cart:
         condition: service_healthy
       product-service:
-        condition: service_started
+        condition: service_healthy
       order-service:
-        condition: service_started
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -298,12 +344,14 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # Notification Service
   notification-service:
     build:
       context: ./notificationservice
       dockerfile: Dockerfile
+    container_name: notification-service
     ports:
       - "8087:8087"
     environment:
@@ -311,6 +359,8 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-notification:5432/notificationdb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-notification:
         condition: service_healthy
@@ -321,12 +371,14 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # Shipping Service
   shipping-service:
     build:
       context: ./shippingservice
       dockerfile: Dockerfile
+    container_name: shipping-service
     ports:
       - "8088:8088"
     environment:
@@ -334,6 +386,8 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-shipping:5432/shippingdb
       - SPRING_DATASOURCE_USERNAME=openshop
       - SPRING_DATASOURCE_PASSWORD=openshop123
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
     depends_on:
       postgres-shipping:
         condition: service_healthy
@@ -344,12 +398,14 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
-  # API Gateway
   api-gateway:
     build:
       context: ./apigateway
       dockerfile: Dockerfile
+    container_name: api-gateway
     ports:
       - "8080:8080"
     environment:
@@ -359,18 +415,26 @@ services:
       - ORDER_SERVICE_URL=http://order-service:8083
       - CART_SERVICE_URL=http://cart-service:8085
       - INVENTORY_SERVICE_URL=http://inventory-service:8086
-      - PAYMENT_SERVICE_URL=http://payment-service:8086
+      - PAYMENT_SERVICE_URL=http://payment-service:8084
       - NOTIFICATION_SERVICE_URL=http://notification-service:8087
       - SHIPPING_SERVICE_URL=http://shipping-service:8088
     depends_on:
-      - user-service
-      - product-service
-      - order-service
-      - cart-service
-      - inventory-service
-      - payment-service
-      - notification-service
-      - shipping-service
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      shipping-service:
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -378,17 +442,28 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+      start_period: 60s
+    restart: unless-stopped
 
 networks:
   openshop-network:
     driver: bridge
+    name: openshop-network
 
 volumes:
   postgres-user-data:
+    name: postgres-user-data
   postgres-product-data:
+    name: postgres-product-data
   postgres-order-data:
+    name: postgres-order-data
   postgres-cart-data:
+    name: postgres-cart-data
   postgres-inventory-data:
+    name: postgres-inventory-data
   postgres-payment-data:
+    name: postgres-payment-data
   postgres-notification-data:
+    name: postgres-notification-data
   postgres-shipping-data:
+    name: postgres-shipping-data

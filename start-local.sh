@@ -167,12 +167,6 @@ main() {
     check_prerequisites
     check_postgres
     
-    echo "Do you want to rebuild all services? (y/n)"
-    read -r response
-    if [[ "$response" =~ ^[Yy]$ ]]; then
-        build_services
-    fi
-    
     echo ""
     echo "Starting services in order..."
     echo "============================================"

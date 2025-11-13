@@ -409,6 +409,162 @@ paths:
         '404':
           description: Product not found
 
+  /api/products/graphql:
+    post:
+      tags:
+        - Products
+      summary: GraphQL endpoint for products
+      description: Query and mutate products using GraphQL. Supports flexible queries for product data with nested fields.
+      operationId: graphqlProducts
+      security: []
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: false
+          schema:
+            type: integer
+            format: int64
+          description: User ID (optional, for authorization context)
+        - name: X-User-Role
+          in: header
+          required: false
+          schema:
+            type: string
+          description: User role (optional, for authorization context)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - query
+              properties:
+                query:
+                  type: string
+                  description: GraphQL query or mutation
+                  example: |
+                    query {
+                      products {
+                        id
+                        name
+                        price
+                        description
+                      }
+                    }
+                variables:
+                  type: object
+                  description: Variables for the GraphQL query
+                operationName:
+                  type: string
+                  description: Name of the operation to execute
+            examples:
+              getAllProducts:
+                summary: Get all products
+                value:
+                  query: |
+                    query {
+                      products {
+                        id
+                        name
+                        description
+                        category
+                        price
+                        currency
+                        sku
+                        sellerId
+                        imageUrl
+                        status
+                        createdAt
+                        updatedAt
+                      }
+                    }
+              getProductById:
+                summary: Get product by ID
+                value:
+                  query: |
+                    query($id: ID!) {
+                      product(id: $id) {
+                        id
+                        name
+                        description
+                        price
+                        status
+                      }
+                    }
+                  variables:
+                    id: "123e4567-e89b-12d3-a456-426614174000"
+              createProduct:
+                summary: Create a new product (requires SELLER role)
+                value:
+                  query: |
+                    mutation($input: ProductInput!) {
+                      createProduct(input: $input) {
+                        id
+                        name
+                        price
+                        status
+                      }
+                    }
+                  variables:
+                    input:
+                      name: "New Laptop"
+                      description: "High-performance laptop"
+                      category: "Electronics"
+                      price: 1299.99
+                      currency: "USD"
+                      sku: "LAP-002"
+                      imageUrl: "https://example.com/images/laptop2.jpg"
+                      status: "ACTIVE"
+              updateProduct:
+                summary: Update existing product (requires SELLER role and ownership)
+                value:
+                  query: |
+                    mutation($id: ID!, $input: ProductInput!) {
+                      updateProduct(id: $id, input: $input) {
+                        id
+                        name
+                        price
+                        updatedAt
+                      }
+                    }
+                  variables:
+                    id: "123e4567-e89b-12d3-a456-426614174000"
+                    input:
+                      name: "Updated Laptop Name"
+                      price: 1399.99
+      responses:
+        '200':
+          description: GraphQL response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    description: Successful query/mutation results
+                  errors:
+                    type: array
+                    description: GraphQL errors if any
+                    items:
+                      type: object
+                      properties:
+                        message:
+                          type: string
+                        path:
+                          type: array
+                          items:
+                            type: string
+                        extensions:
+                          type: object
+        '400':
+          description: Invalid GraphQL query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   # Cart Endpoints
   /api/cart:
     get:
