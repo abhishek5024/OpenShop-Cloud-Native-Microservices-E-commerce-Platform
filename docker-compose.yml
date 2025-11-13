@@ -1,6 +1,151 @@
 version: '3.8'
 
 services:
+  # PostgreSQL Databases
+  postgres-user:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-user-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d userdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-product:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: productdb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-product-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d productdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-order:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: orderdb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-order-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d orderdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-cart:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: cartdb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-cart-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d cartdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-inventory:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: inventorydb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres-inventory-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d inventorydb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-payment:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: paymentdb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5437:5432"
+    volumes:
+      - postgres-payment-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d paymentdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-notification:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: notificationdb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5438:5432"
+    volumes:
+      - postgres-notification-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d notificationdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-shipping:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: shippingdb
+      POSTGRES_USER: openshop
+      POSTGRES_PASSWORD: openshop123
+    ports:
+      - "5439:5432"
+    volumes:
+      - postgres-shipping-data:/var/lib/postgresql/data
+    networks:
+      - openshop-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openshop -d shippingdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # User Service
   user-service:
     build:
@@ -10,6 +155,12 @@ services:
       - "8081:8081"
     environment:
       - SPRING_PROFILES_ACTIVE=default
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-user:5432/userdb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
+    depends_on:
+      postgres-user:
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -27,6 +178,12 @@ services:
       - "8086:8086"
     environment:
       - SPRING_PROFILES_ACTIVE=default
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-inventory:5432/inventorydb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
+    depends_on:
+      postgres-inventory:
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -45,8 +202,14 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=default
       - INVENTORY_SERVICE_URL=http://inventory-service:8086
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-product:5432/productdb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
     depends_on:
-      - inventory-service
+      postgres-product:
+        condition: service_healthy
+      inventory-service:
+        condition: service_started
     networks:
       - openshop-network
     healthcheck:
@@ -64,6 +227,12 @@ services:
       - "8084:8086"
     environment:
       - SPRING_PROFILES_ACTIVE=default
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-payment:5432/paymentdb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
+    depends_on:
+      postgres-payment:
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -83,9 +252,16 @@ services:
       - SPRING_PROFILES_ACTIVE=default
       - PAYMENT_SERVICE_URL=http://payment-service:8086
       - INVENTORY_SERVICE_URL=http://inventory-service:8086
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-order:5432/orderdb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
     depends_on:
-      - payment-service
-      - inventory-service
+      postgres-order:
+        condition: service_healthy
+      payment-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
     networks:
       - openshop-network
     healthcheck:
@@ -105,9 +281,16 @@ services:
       - SPRING_PROFILES_ACTIVE=default
       - PRODUCT_SERVICE_URL=http://product-service:8082
       - ORDER_SERVICE_URL=http://order-service:8083
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-cart:5432/cartdb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
     depends_on:
-      - product-service
-      - order-service
+      postgres-cart:
+        condition: service_healthy
+      product-service:
+        condition: service_started
+      order-service:
+        condition: service_started
     networks:
       - openshop-network
     healthcheck:
@@ -125,6 +308,12 @@ services:
       - "8087:8087"
     environment:
       - SPRING_PROFILES_ACTIVE=default
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-notification:5432/notificationdb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
+    depends_on:
+      postgres-notification:
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -142,6 +331,12 @@ services:
       - "8088:8088"
     environment:
       - SPRING_PROFILES_ACTIVE=default
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-shipping:5432/shippingdb
+      - SPRING_DATASOURCE_USERNAME=openshop
+      - SPRING_DATASOURCE_PASSWORD=openshop123
+    depends_on:
+      postgres-shipping:
+        condition: service_healthy
     networks:
       - openshop-network
     healthcheck:
@@ -187,3 +382,13 @@ services:
 networks:
   openshop-network:
     driver: bridge
+
+volumes:
+  postgres-user-data:
+  postgres-product-data:
+  postgres-order-data:
+  postgres-cart-data:
+  postgres-inventory-data:
+  postgres-payment-data:
+  postgres-notification-data:
+  postgres-shipping-data:

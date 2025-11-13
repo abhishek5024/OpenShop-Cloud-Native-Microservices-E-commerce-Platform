@@ -38,7 +38,10 @@ public class OrderController {
 
     @GetMapping
     public ResponseEntity<List<Order>> getAllOrders() {
-        return ResponseEntity.ok(orderService.getAllOrders());
+        log.info("Fetching all orders");
+        List<Order> orders = orderService.getAllOrders();
+        log.debug("Retrieved {} orders", orders.size());
+        return ResponseEntity.ok(orders);
     }
 
     @GetMapping("/user")
@@ -46,8 +49,10 @@ public class OrderController {
             @RequestHeader("X-User-Id") Long userId,
             @RequestHeader(value = "X-User-Role", required = false) String role) {
         
+        log.info("Fetching orders for userId: {}", userId);
         // Users can only view their own orders
         List<Order> orders = orderService.getOrdersByUserId(userId);
+        log.info("Retrieved {} orders for userId: {}", orders.size(), userId);
         return ResponseEntity.ok(orders);
     }
     

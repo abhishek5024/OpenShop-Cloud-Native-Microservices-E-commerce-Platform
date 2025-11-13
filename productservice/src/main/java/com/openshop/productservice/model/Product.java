@@ -20,17 +20,19 @@ public class Product {
     private UUID id;
 
     private String name;
+
     private String description;
+
     private String category;
 
     @Column(nullable = false)
-    private  Double price;
+    private Double price;
 
     private String currency;
+
     private String sku;
 
     private Long sellerId;
-
 
     private String imageUrl;
 
@@ -38,6 +40,7 @@ public class Product {
     private ProductStatus status = ProductStatus.ACTIVE;
 
     private LocalDateTime createdAt = LocalDateTime.now();
+
     private LocalDateTime updatedAt = LocalDateTime.now();
 
     @PreUpdate

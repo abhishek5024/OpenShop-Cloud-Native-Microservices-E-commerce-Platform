@@ -6,7 +6,6 @@ import com.openshop.orderservice.model.OrderItem;
 import com.openshop.orderservice.model.SagaExecution;
 import com.openshop.orderservice.model.SagaStep;
 import com.openshop.orderservice.repository.SagaExecutionRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.camel.Exchange;
 import org.apache.camel.Processor;

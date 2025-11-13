@@ -5,8 +5,17 @@
 
 set -e
 
+# Load environment variables from .env file
+if [ -f .env ]; then
+    echo "Loading environment variables from .env file..."
+    export $(grep -v '^#' .env | grep -v '^[[:space:]]*$' | xargs)
+    echo "✓ Environment variables loaded"
+    echo ""
+fi
+
 echo "============================================"
 echo "OpenShop Stop Script"
+echo "PostgreSQL Migration - Database Management"
 echo "============================================"
 echo ""
 
@@ -29,8 +38,49 @@ stop_docker_services() {
         # Check if any containers are running
         if docker-compose ps -q 2>/dev/null | grep -q .; then
             echo -e "${YELLOW}Stopping Docker Compose services...${NC}"
-            docker-compose down
-            echo -e "${GREEN}✓ Docker Compose services stopped${NC}"
+            
+            # Check if PostgreSQL containers are running
+            local postgres_count=$(docker ps --filter "name=postgres-" --format "{{.Names}}" | wc -l)
+            
+            if [ "$postgres_count" -gt 0 ]; then
+                echo ""
+                echo -e "${YELLOW}⚠  PostgreSQL databases are running${NC}"
+                echo "These databases contain persistent data."
+                echo ""
+                echo "Options:"
+                echo "  1) Stop services only (keep PostgreSQL running)"
+                echo "  2) Stop everything including PostgreSQL"
+                echo ""
+                echo -n "Enter choice (1 or 2): "
+                read -r choice
+                
+                case $choice in
+                    1)
+                        echo ""
+                        echo -e "${YELLOW}Stopping services (keeping PostgreSQL)...${NC}"
+                        # Stop only service containers, not postgres
+                        docker-compose stop user-service product-service order-service cart-service inventory-service payment-service notification-service shipping-service api-gateway kafka zookeeper 2>/dev/null || true
+                        echo -e "${GREEN}✓ Services stopped (PostgreSQL still running)${NC}"
+                        ;;
+                    2)
+                        echo ""
+                        echo -e "${YELLOW}Stopping all services and PostgreSQL...${NC}"
+                        docker-compose down
+                        echo -e "${GREEN}✓ All services and databases stopped${NC}"
+                        echo -e "${BLUE}Note: Database data is preserved in Docker volumes${NC}"
+                        ;;
+                    *)
+                        echo ""
+                        echo -e "${YELLOW}Invalid choice, stopping services only...${NC}"
+                        docker-compose stop user-service product-service order-service cart-service inventory-service payment-service notification-service shipping-service api-gateway kafka zookeeper 2>/dev/null || true
+                        echo -e "${GREEN}✓ Services stopped (PostgreSQL still running)${NC}"
+                        ;;
+                esac
+            else
+                docker-compose down
+                echo -e "${GREEN}✓ Docker Compose services stopped${NC}"
+            fi
+            
             stopped_docker=true
         else
             echo -e "${YELLOW}No Docker Compose services running${NC}"
@@ -175,6 +225,15 @@ main() {
         close_terminal_windows
     fi
     
+    # Check PostgreSQL status
+    local postgres_running=false
+    if command -v docker &> /dev/null; then
+        local postgres_count=$(docker ps --filter "name=postgres-" --format "{{.Names}}" 2>/dev/null | wc -l)
+        if [ "$postgres_count" -gt 0 ]; then
+            postgres_running=true
+        fi
+    fi
+    
     # Summary
     echo "============================================"
     if [ "$stopped_docker" = true ] || [ "$stopped_local" = true ]; then
@@ -187,14 +246,37 @@ main() {
         if [ "$stopped_local" = true ]; then
             echo "  - Local services stopped"
         fi
+        echo ""
+        
+        if [ "$postgres_running" = true ]; then
+            echo -e "${GREEN}PostgreSQL Status:${NC}"
+            echo "  ✓ PostgreSQL databases are still running"
+            echo "  ✓ Your data is safe and ready for next startup"
+            echo ""
+            echo "PostgreSQL containers:"
+            docker ps --filter "name=postgres-" --format "  - {{.Names}} ({{.Status}})"
+            echo ""
+            echo "To stop PostgreSQL:"
+            echo "  docker-compose stop postgres-user postgres-product postgres-order postgres-cart postgres-inventory postgres-payment postgres-notification postgres-shipping"
+            echo ""
+            echo "To remove PostgreSQL (DELETES DATA):"
+            echo "  docker-compose down -v"
+        else
+            echo -e "${YELLOW}PostgreSQL Status:${NC}"
+            echo "  - PostgreSQL databases are stopped"
+            echo ""
+        fi
     else
         echo -e "${YELLOW}No running services found${NC}"
         echo "============================================"
+        echo ""
     fi
-    echo ""
+    
     echo "To start services again:"
     echo "  - Locally: ./start-local.sh"
     echo "  - Docker: docker-compose up -d"
+    echo ""
+    echo "For more information: cat POSTGRESQL_MIGRATION_GUIDE.md"
     echo ""
 }
 

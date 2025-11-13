@@ -49,12 +49,18 @@ public class PaymentService {
 
     // 2️⃣ Confirm payment (success)
     public Payment confirmPayment(UUID orderId) {
+        log.info("Confirming payment for orderId: {}", orderId);
         Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() -> new RuntimeException("No payment found"));
+                .orElseThrow(() -> {
+                    log.error("Payment not found for orderId: {}", orderId);
+                    return new RuntimeException("No payment found");
+                });
 
         payment.setStatus("SUCCESS");
         payment.setTimestamp(LocalDateTime.now());
-        return paymentRepository.save(payment);
+        Payment saved = paymentRepository.save(payment);
+        log.info("Payment confirmed - orderId: {}, transactionId: {}", orderId, saved.getTransactionId());
+        return saved;
     }
 
     // 3️⃣ Mark payment as failed and trigger compensation via Camel
@@ -102,15 +108,22 @@ public class PaymentService {
 
     // 4️⃣ Compensation → refund
     public Payment cancelPayment(UUID orderId) {
+        log.info("Cancelling payment for orderId: {}", orderId);
         Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() -> new RuntimeException("No payment found"));
+                .orElseThrow(() -> {
+                    log.error("Payment not found for cancellation - orderId: {}", orderId);
+                    return new RuntimeException("No payment found");
+                });
 
         payment.setStatus("REFUNDED");
         payment.setTimestamp(LocalDateTime.now());
-        return paymentRepository.save(payment);
+        Payment saved = paymentRepository.save(payment);
+        log.info("Payment refunded successfully - orderId: {}, transactionId: {}", orderId, saved.getTransactionId());
+        return saved;
     }
 
     public Optional<Payment> getPaymentStatus(UUID orderId) {
+        log.debug("Fetching payment status for orderId: {}", orderId);
         return paymentRepository.findByOrderId(orderId);
     }
 }

@@ -1,0 +1,30 @@
+meta {
+  name: Test Product GraphQL
+  type: http
+  seq: 15
+}
+
+post {
+  url: http://localhost:8080/graphql/products
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiQ1VTVE9NRVIiLCJ1c2VySWQiOjEsInN1YiI6ImpvaG5fZG9lIiwiaWF0IjoxNzYyODcxNjU3LCJleHAiOjMxNzMxNjg5ODM1MDAwMDB9.nM9_LQrMDFa-p0NCFKw_ysDnZYWs3cxS0u_sd6PTCgA
+}
+
+body:json {
+  {
+    "query": "{ products(first:5) { edges { node { id name price } } } }"
+  }
+}
+
+settings {
+  encodeUrl: false
+  timeout: 0
+}

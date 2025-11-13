@@ -31,14 +31,38 @@ spring:
                 - name: JwtRequestFilter
 
             # ---------------------------
-            # Product Service
+            # Product Service - GraphQL (External Access Only)
             # ---------------------------
-            - id: product-service
+            - id: product-service-graphql
               uri: ${PRODUCT_SERVICE_URL:http://product-service:8082}
               predicates:
-                - Path=/api/products/**
+                - Path=/graphql/products
               filters:
                 - JwtRequestFilter
+                - RewritePath=/graphql/products, /graphql
+
+            # ---------------------------
+            # Product Service - GraphiQL (Development/Testing)
+            # ---------------------------
+            - id: product-service-graphiql
+              uri: ${PRODUCT_SERVICE_URL:http://product-service:8082}
+              predicates:
+                - Path=/graphiql/products
+              filters:
+                - RewritePath=/graphiql/products, /graphiql
+
+            # ---------------------------
+            # Product Service - REST (REMOVED FROM EXTERNAL ACCESS)
+            # Internal services (CartService, InventoryService) access directly
+            # via service URLs (http://product-service:8082/api/products/**)
+            # ---------------------------
+            # COMMENTED OUT - No longer exposed externally
+            # - id: product-service-rest
+            #   uri: ${PRODUCT_SERVICE_URL:http://product-service:8082}
+            #   predicates:
+            #     - Path=/api/products/**
+            #   filters:
+            #     - JwtRequestFilter
 
             # ---------------------------
             # Order Service
