@@ -2,12 +2,14 @@ package com.openshop.cart.controller;
 
 import com.openshop.cart.dto.AddCartItemRequestDTO;
 import com.openshop.cart.dto.CartItemDTO;
+import com.openshop.cart.exception.InsufficientStockException;
 import com.openshop.cart.model.Cart;
 import com.openshop.cart.model.CartItem;
 import com.openshop.cart.service.CartService;
 import com.openshop.cart.dto.CartDTO;
 import com.openshop.inventory.model.Inventory;
 import com.openshop.inventory.service.InventoryService;
+import com.openshop.order.exception.OrderPlacementException;
 import com.openshop.order.service.OrderService;
 import com.openshop.order.model.Order;
 import com.openshop.user.jwt.SecurityUtils;
@@ -80,52 +82,60 @@ public class CartController {
 
     @PostMapping("/checkout")
     @PreAuthorize("hasRole('CUSTOMER')")
-    public ResponseEntity<Object> checkout() {
+    public ResponseEntity<Order> checkout() {
         Long userId = SecurityUtils.getCurrentUserId();
         log.info("Checkout initiated for userId: {}", userId);
+        
         Cart cart = cartService.getCartByUserId(userId);
 
         if (cart.getItems() == null || cart.getItems().isEmpty()) {
             log.warn("Checkout failed for userId: {} - Cart is empty", userId);
-            return ResponseEntity.badRequest().body("Cart is empty. Cannot checkout.");
+            throw new IllegalArgumentException("Cart is empty. Cannot checkout.");
         }
 
-
+        // Validate stock availability
         for (CartItem item : cart.getItems()) {
-            Inventory inventory = inventoryService.getByProductId(item.getProductId());
-            int available = inventory.getQuantity() - inventory.getReservedQuantity();
-            if (available < item.getQuantity()) {
-                return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body("Insufficient stock for product: " + item.getProductId());
+            try {
+                Inventory inventory = inventoryService.getByProductId(item.getProductId());
+                int available = inventory.getQuantity() - inventory.getReservedQuantity();
+                if (available < item.getQuantity()) {
+                    log.warn("Insufficient stock for product: {}, available: {}, requested: {}", 
+                             item.getProductId(), available, item.getQuantity());
+                    throw new InsufficientStockException(
+                        String.format("Insufficient stock for product: %s. Available: %d, Requested: %d", 
+                                      item.getProductId(), available, item.getQuantity()));
+                }
+            } catch (InsufficientStockException e) {
+                throw e; // Re-throw custom exceptions
+            } catch (Exception e) {
+                log.error("Error checking inventory for product: {}", item.getProductId(), e);
+                throw new OrderPlacementException("Failed to verify inventory availability", e);
             }
         }
 
-        try {
-            log.info("Placing order for userId: {} with {} items", userId, cart.getItems().size());
-            
-            // Convert Cart to CartDTO for OrderService
-            CartDTO cartDTO = CartDTO.builder()
-                .userId(userId)
-                    .items(new ArrayList<>(
-                            cart.getItems().stream()
-                                    .map(item -> CartItemDTO.builder()
-                                            .productId(item.getProductId().toString())
-                                            .quantity(item.getQuantity())
-                                            .price(item.getPrice())
-                                            .build())
-                                    .toList()
-                    )).build();
+        log.info("Placing order for userId: {} with {} items", userId, cart.getItems().size());
+        
+        // Convert Cart to CartDTO for OrderService
+        CartDTO cartDTO = CartDTO.builder()
+            .userId(userId)
+            .items(new ArrayList<>(
+                cart.getItems().stream()
+                    .map(item -> CartItemDTO.builder()
+                        .productId(item.getProductId().toString())
+                        .quantity(item.getQuantity())
+                        .price(item.getPrice())
+                        .build())
+                    .toList()
+            )).build();
 
-            
-            // Direct method call to OrderService (no HTTP)
+        try {
+            // Direct method call to OrderService
             Order order = orderService.placeCartOrder(cartDTO);
-            
             log.info("Order successfully placed for userId: {} with orderId: {}", userId, order.getId());
             return ResponseEntity.ok(order);
-            
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("Failed to place order for userId: {} - Error: {}", userId, e.getMessage(), e);
-            return ResponseEntity.status(500).body("Failed to place order: " + e.getMessage());
+            throw new OrderPlacementException("Failed to place order: " + e.getMessage(), e);
         }
     }
 }
