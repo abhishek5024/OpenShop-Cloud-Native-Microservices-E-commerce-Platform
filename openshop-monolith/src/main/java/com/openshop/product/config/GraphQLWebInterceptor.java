@@ -1,5 +1,6 @@
 package com.openshop.product.config;
 
+import com.openshop.user.jwt.SecurityUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.graphql.server.WebGraphQlInterceptor;
 import org.springframework.graphql.server.WebGraphQlRequest;
@@ -10,7 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.stream.Collectors;
+import java.util.Map;
 
 /**
  * Interceptor to extract authentication from Spring Security context and add to GraphQL context.
@@ -31,50 +32,65 @@ public class GraphQLWebInterceptor implements WebGraphQlInterceptor {
         // Get authentication from Spring Security context
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         
-        if (authentication != null && authentication.isAuthenticated()) {
+        if (authentication != null && authentication.isAuthenticated() 
+                && !"anonymousUser".equals(authentication.getPrincipal())) {
+            
             String username = authentication.getName();
             
-            // Extract user ID from principal (assuming it's stored in the principal name as "userId")
-            // This depends on how your JWT token stores the user ID
+            // Extract user ID from authentication details (set by JwtRequestFilter)
             Long userId = null;
-            try {
-                // Try to parse username as userId if it's numeric
-                userId = Long.parseLong(username);
-            } catch (NumberFormatException e) {
-                log.debug("Username is not numeric, may need to fetch userId from database: {}", username);
-                // If username is not numeric, you may need to fetch userId from database
-                // For now, we'll use the custom headers as fallback
-                String userIdHeader = request.getHeaders().getFirst("x-user-id");
-                if (userIdHeader != null) {
-                    try {
-                        userId = Long.parseLong(userIdHeader);
-                    } catch (NumberFormatException ex) {
-                        log.warn("Invalid X-User-Id header: {}", userIdHeader);
-                    }
+            Object details = authentication.getDetails();
+            if (details instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> detailsMap = (Map<String, Object>) details;
+                Object userIdObj = detailsMap.get("userId");
+                if (userIdObj instanceof Long) {
+                    userId = (Long) userIdObj;
+                } else if (userIdObj instanceof Integer) {
+                    userId = ((Integer) userIdObj).longValue();
                 }
             }
             
-            // Extract role from authorities
-            String role = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .filter(auth -> auth.startsWith("ROLE_"))
-                .map(auth -> auth.substring(5)) // Remove "ROLE_" prefix
-                .findFirst()
-                .orElse(null);
+            // If userId not in details, try SecurityUtils
+            if (userId == null) {
+                userId = SecurityUtils.getCurrentUserId();
+            }
+            
+            // Extract role from authorities or details
+            String role = null;
+            if (details instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> detailsMap = (Map<String, Object>) details;
+                Object roleObj = detailsMap.get("role");
+                if (roleObj instanceof String) {
+                    role = (String) roleObj;
+                }
+            }
+            
+            // Fallback to extracting role from authorities
+            if (role == null) {
+                role = authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .filter(auth -> auth.startsWith("ROLE_"))
+                    .map(auth -> auth.substring(5)) // Remove "ROLE_" prefix
+                    .findFirst()
+                    .orElse(null);
+            }
             
             log.debug("GraphQL Request - Authenticated User: {}, User ID: {}, Role: {}", 
                 username, userId, role);
             
-            // Add authentication info to GraphQL context
+            // Add authentication info to GraphQL context (using new keys without X- prefix)
             Long finalUserId = userId;
+            String finalRole = role;
             request.configureExecutionInput((executionInput, builder) -> {
                 return builder.graphQLContext(contextBuilder -> {
                     contextBuilder.put("username", username);
                     if (finalUserId != null) {
-                        contextBuilder.put("X-User-Id", finalUserId.toString());
+                        contextBuilder.put("userId", finalUserId);
                     }
-                    if (role != null) {
-                        contextBuilder.put("X-User-Role", role);
+                    if (finalRole != null) {
+                        contextBuilder.put("role", finalRole);
                     }
                     contextBuilder.put("authenticated", true);
                 }).build();

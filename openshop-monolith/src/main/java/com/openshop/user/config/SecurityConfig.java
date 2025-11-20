@@ -28,7 +28,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 
 /**
- * Security configuration for OpenShop monolith with role-based access control.
+ * Security configuration for OpenShop with role-based access control.
  * Roles: CUSTOMER, SELLER, ADMIN
  */
 @Configuration
@@ -89,7 +89,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/orders/**").hasRole("CUSTOMER") // Customers place orders
                 .requestMatchers(HttpMethod.GET, "/api/orders/user/**").hasRole("CUSTOMER") // Customers view their orders
                 .requestMatchers(HttpMethod.GET, "/api/orders/{orderId}").authenticated() // Owner or admin
-                .requestMatchers(HttpMethod.PUT, "/api/orders/*/status").hasAnyRole("SELLER", "ADMIN") // Sellers and admins update order status
+                .requestMatchers(HttpMethod.PUT, "/api/orders/*/status").hasAnyRole("CUSTOMER","SELLER", "ADMIN") // Sellers and admins update order status
                 
                 // Payment endpoints - authenticated users
                 .requestMatchers("/api/payments/**").authenticated()
@@ -176,9 +176,6 @@ public class SecurityConfig {
             "Accept",
             "Authorization",
             "X-Requested-With",
-            "X-User-Id",
-            "X-User-Role",
-            "X-Service-Name",
             "Idempotency-Key"
         ));
         

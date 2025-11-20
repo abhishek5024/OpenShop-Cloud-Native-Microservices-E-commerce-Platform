@@ -27,6 +27,9 @@ public class Order {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    @Column(unique = true)
+    private String idempotencyKey;
+
     // Helps to group all product orders from one cart checkout together
     private String checkoutBatchId;
         @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)

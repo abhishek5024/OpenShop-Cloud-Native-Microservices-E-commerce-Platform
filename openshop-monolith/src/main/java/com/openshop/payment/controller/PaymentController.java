@@ -1,11 +1,13 @@
 package com.openshop.payment.controller;
 
+import com.openshop.payment.dto.InitiatePaymentRequestDTO;
 import com.openshop.payment.model.Payment;
 import com.openshop.payment.service.PaymentService;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -19,54 +21,87 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
-    @PostMapping("/initiate")
-    public Payment initiatePayment(@RequestBody Payment paymentRequest, @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+    /**
+     * Initiate a new payment (POST /api/payments)
+     * Returns 201 Created with Location header
+     */
+    @PostMapping
+    public ResponseEntity<Payment> initiatePayment(
+            @Valid @RequestBody InitiatePaymentRequestDTO paymentRequest, 
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         // Generate idempotency key if not provided
         if (idempotencyKey == null || idempotencyKey.isEmpty()) {
             idempotencyKey = paymentRequest.getOrderId().toString() + "-payment";
         }
-        log.info("Payment initiation request - orderId: {}, userId: {}, amount: {}, idempotencyKey: {}", 
-                paymentRequest.getOrderId(), paymentRequest.getUserId(), paymentRequest.getAmount(), idempotencyKey);
+        log.info("Payment initiation request - orderId: {}, userId: {}, idempotencyKey: {}",
+                paymentRequest.getOrderId(), paymentRequest.getUserId() , idempotencyKey);
         Payment payment = paymentService.initiatePayment(paymentRequest, idempotencyKey);
         log.info("Payment initiated successfully - orderId: {}, transactionId: {}, status: {}", 
                 payment.getOrderId(), payment.getTransactionId(), payment.getStatus());
-        return payment;
+        
+        // Return 201 Created with Location header
+        return ResponseEntity.created(
+            org.springframework.web.servlet.support.ServletUriComponentsBuilder
+                .fromCurrentRequest()
+                .path("/{orderId}")
+                .buildAndExpand(payment.getOrderId())
+                .toUri()
+        ).body(payment);
     }
 
-    @PostMapping("/process/{orderId}")
-    public Payment processPayment(@PathVariable UUID orderId, @RequestParam boolean success) {
-        log.info("Processing payment for orderId: {}, success: {}", orderId, success);
-        if(success) {
-            Payment payment = paymentService.confirmPayment(orderId);
-            log.info("Payment confirmed successfully - orderId: {}, transactionId: {}", orderId, payment.getTransactionId());
-            return payment;
-        }
-        else {
-            Payment payment = paymentService.failPayment(orderId);
-            log.warn("Payment failed - orderId: {}, transactionId: {}", orderId, payment.getTransactionId());
-            return payment;
-        }
+    /**
+     * Confirm payment (PUT /api/payments/{orderId}/confirm)
+     * Returns 200 OK
+     */
+    @PutMapping("/{orderId}/confirm")
+    public ResponseEntity<Payment> confirmPayment(@PathVariable UUID orderId) {
+        log.info("Confirming payment for orderId: {}", orderId);
+        Payment payment = paymentService.confirmPayment(orderId);
+        log.info("Payment confirmed successfully - orderId: {}, transactionId: {}", orderId, payment.getTransactionId());
+        return ResponseEntity.ok(payment);
     }
 
+    /**
+     * Mark payment as failed (PUT /api/payments/{orderId}/fail)
+     * Returns 200 OK
+     */
+    @PutMapping("/{orderId}/fail")
+    public ResponseEntity<Payment> failPayment(@PathVariable UUID orderId) {
+        log.warn("Marking payment as failed for orderId: {}", orderId);
+        Payment payment = paymentService.failPayment(orderId);
+        log.warn("Payment failed - orderId: {}, transactionId: {}", orderId, payment.getTransactionId());
+        return ResponseEntity.ok(payment);
+    }
+
+    /**
+     * Get payment status (GET /api/payments/{orderId})
+     * Returns 200 OK or 404 Not Found
+     */
     @GetMapping("/{orderId}")
-    public Optional<Payment> getPaymentStatus(@PathVariable UUID orderId) {
+    public ResponseEntity<Payment> getPaymentStatus(@PathVariable UUID orderId) {
         log.debug("Payment status check - orderId: {}", orderId);
-        Optional<Payment> payment = paymentService.getPaymentStatus(orderId);
-        if (payment.isPresent()) {
-            log.debug("Payment found - orderId: {}, status: {}", orderId, payment.get().getStatus());
-        } else {
-            log.debug("Payment not found - orderId: {}", orderId);
-        }
-        return payment;
+        return paymentService.getPaymentStatus(orderId)
+                .map(payment -> {
+                    log.debug("Payment found - orderId: {}, status: {}", orderId, payment.getStatus());
+                    return ResponseEntity.ok(payment);
+                })
+                .orElseGet(() -> {
+                    log.debug("Payment not found - orderId: {}", orderId);
+                    return ResponseEntity.notFound().build();
+                });
     }
 
-    // Compensation endpoint for Saga pattern
-    @PostMapping("/cancel/{orderId}")
-    public Payment cancelPayment(@PathVariable UUID orderId) {
+    /**
+     * Cancel/refund payment (DELETE /api/payments/{orderId})
+     * Compensation endpoint for Saga pattern
+     * Returns 200 OK
+     */
+    @DeleteMapping("/{orderId}")
+    public ResponseEntity<Payment> cancelPayment(@PathVariable UUID orderId) {
         log.info("Payment cancellation request - orderId: {}", orderId);
         Payment payment = paymentService.cancelPayment(orderId);
         log.info("Payment cancelled/refunded - orderId: {}, transactionId: {}, status: {}", 
                 orderId, payment.getTransactionId(), payment.getStatus());
-        return payment;
+        return ResponseEntity.ok(payment);
     }
 }

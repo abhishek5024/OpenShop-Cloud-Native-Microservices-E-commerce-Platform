@@ -1,8 +1,11 @@
 package com.openshop.payment.service;
 
+import com.openshop.order.model.Order;
+import com.openshop.order.repository.OrderRepository;
 import com.openshop.payment.model.Payment;
 import com.openshop.payment.repository.PaymentRepository;
 import com.openshop.payment.dto.PaymentRequest;
+import com.openshop.payment.dto.InitiatePaymentRequestDTO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,7 @@ import java.util.UUID;
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
+    private final OrderRepository orderRepository;
 
     /**
      * Process payment - simplified for monolithic architecture
@@ -53,9 +57,10 @@ public class PaymentService {
 
     /**
      * Initiate payment with idempotency support
+     * Uses DTO to ensure no ID is sent with POST request
      */
     @Transactional
-    public Payment initiatePayment(Payment paymentRequest, String idempotencyKey) {
+    public Payment initiatePayment(InitiatePaymentRequestDTO paymentRequest, String idempotencyKey) {
         // Check if payment with this idempotency key already exists
         Optional<Payment> existing = paymentRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
@@ -67,12 +72,19 @@ public class PaymentService {
         Payment payment = Payment.builder()
                 .orderId(paymentRequest.getOrderId())
                 .userId(paymentRequest.getUserId())
-                .amount(paymentRequest.getAmount())
+                .amount(orderRepository.findById(paymentRequest.getOrderId()).get().getTotalPrice())
                 .transactionId(UUID.randomUUID().toString())
                 .status("INITIATED")
                 .idempotencyKey(idempotencyKey)
                 .timestamp(LocalDateTime.now())
                 .build();
+
+        // Update order status directly via repository
+        Order order = orderRepository.findById(paymentRequest.getOrderId())
+                .orElseThrow(() -> new RuntimeException("Order not found: " + paymentRequest.getOrderId()));
+        order.setStatus("PAYMENT_INITIATED");
+        order.setUpdatedAt(LocalDateTime.now());
+        orderRepository.save(order);
 
         log.info("Initiating new payment for order: {} with idempotency key: {}", 
                 paymentRequest.getOrderId(), idempotencyKey);
@@ -94,13 +106,20 @@ public class PaymentService {
         payment.setStatus("SUCCESS");
         payment.setTimestamp(LocalDateTime.now());
         Payment saved = paymentRepository.save(payment);
+
+        // Update order status directly via repository
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+        order.setStatus("CONFIRMED");
+        order.setUpdatedAt(LocalDateTime.now());
+        orderRepository.save(order);
+
         log.info("Payment confirmed - orderId: {}, transactionId: {}", orderId, saved.getTransactionId());
         return saved;
     }
 
     /**
      * Mark payment as failed
-     * In monolithic architecture, the @Transactional annotation will handle rollback
      */
     @Transactional
     public Payment failPayment(UUID orderId) {
@@ -111,6 +130,13 @@ public class PaymentService {
         payment.setStatus("FAILED");
         payment.setTimestamp(LocalDateTime.now());
         Payment savedPayment = paymentRepository.save(payment);
+
+        // Update order status directly via repository
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+        order.setStatus("FAILED");
+        order.setUpdatedAt(LocalDateTime.now());
+        orderRepository.save(order);
         
         log.warn("Payment marked as failed for order: {}", orderId);
         return savedPayment;

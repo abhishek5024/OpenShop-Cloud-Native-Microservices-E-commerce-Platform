@@ -10,14 +10,18 @@ import com.openshop.inventory.service.InventoryService;
 import com.openshop.payment.service.PaymentService;
 import com.openshop.cart.service.CartService;
 import com.openshop.notification.service.NotificationService;
+import com.openshop.shipping.service.ShippingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -56,6 +60,17 @@ public class OrderService {
                 .mapToDouble(i -> i.getPrice() * i.getQuantity())
                 .sum();
 
+
+            // FIX BL-005: Check for idempotency key
+            String idempotencyKey = cart.getIdempotencyKey();
+            if (idempotencyKey != null) {
+                Optional<Order> existingOrder = orderRepository.findByIdempotencyKey(idempotencyKey);
+                if (existingOrder.isPresent()) {
+                    log.info("Duplicate order request with idempotency key: {}", idempotencyKey);
+                    return existingOrder.get();
+                }
+            }
+
             // Step 2: Create and save order
             Order order = Order.builder()
                 .userId(cart.getUserId())
@@ -63,6 +78,7 @@ public class OrderService {
                 .status("PENDING")
                 .createdAt(LocalDateTime.now())
                 .items(orderItems)
+                    .idempotencyKey(idempotencyKey)
                 .build();
 
             order = orderRepository.save(order);
@@ -81,21 +97,6 @@ public class OrderService {
                     item.getProductId(), item.getQuantity());
             }
 
-            // Step 4: Process payment
-            PaymentRequest paymentRequest = PaymentRequest.builder()
-                .orderId(order.getId())
-                .userId(order.getUserId())
-                .amount(totalPrice)
-                .paymentMethod("CARD") // Default, can be from cart/request
-                .build();
-            
-            paymentService.processPayment(paymentRequest);
-            log.info("Payment processed successfully for order: {}", order.getId());
-
-            // Step 5: Update order status to CONFIRMED
-            order.setStatus("CONFIRMED");
-            order.setUpdatedAt(LocalDateTime.now());
-            order = orderRepository.save(order);
 
             // Step 6: Clear cart (best effort - won't rollback transaction if this fails)
             try {
@@ -131,12 +132,32 @@ public class OrderService {
     public List<Order> getAllOrders() {
         return orderRepository.findAll();
     }
+    
+    /**
+     * Get all orders with pagination (admin function)
+     * FIX R-008: Added pagination support
+     */
+    public Page<Order> getAllOrders(Pageable pageable) {
+        log.info("Fetching all orders with pagination: page={}, size={}", 
+                 pageable.getPageNumber(), pageable.getPageSize());
+        return orderRepository.findAll(pageable);
+    }
 
     /**
      * Get orders for a specific user
      */
     public List<Order> getOrdersByUserId(Long userId) {
         return orderRepository.findByUserId(userId);
+    }
+    
+    /**
+     * Get orders for a specific user with pagination
+     * FIX R-008: Added pagination support
+     */
+    public Page<Order> getOrdersByUserId(Long userId, Pageable pageable) {
+        log.info("Fetching orders for user {} with pagination: page={}, size={}", 
+                 userId, pageable.getPageNumber(), pageable.getPageSize());
+        return orderRepository.findByUserId(userId, pageable);
     }
 
     /**

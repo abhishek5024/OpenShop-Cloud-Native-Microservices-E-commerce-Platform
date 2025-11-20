@@ -8,6 +8,9 @@ import com.openshop.inventory.service.InventoryService;
 import com.openshop.inventory.model.Inventory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -125,6 +128,45 @@ public class ProductService{
         
         log.info("Found {} ACTIVE products for public access", activeProducts.size());
         return activeProducts;
+    }
+    
+    /**
+     * Get all products with pagination support
+     * FIX R-008: Added pagination support
+     */
+    public Page<Product> getAllProducts(Long userId, String role, Pageable pageable) {
+        log.info("Retrieving paginated products: userId={}, role={}, page={}, size={}", 
+                 userId, role, pageable.getPageNumber(), pageable.getPageSize());
+        
+        if ("SELLER".equalsIgnoreCase(role) && userId != null) {
+            log.debug("Seller access: returning paginated products for sellerId={}", userId);
+            Page<Product> sellerProducts = productRepository.findBySellerId(userId, pageable);
+            log.info("Found {} products for seller {} (page {}/{})", 
+                     sellerProducts.getNumberOfElements(), userId, 
+                     sellerProducts.getNumber() + 1, sellerProducts.getTotalPages());
+            return sellerProducts;
+        }
+        
+        log.debug("Public access: returning paginated ACTIVE products");
+        // Note: This is a simplified approach. For better performance, 
+        // add a findByStatus method to ProductRepository with pagination
+        Page<Product> allProducts = productRepository.findAll(pageable);
+        List<Product> activeProducts = allProducts.getContent().stream()
+                .filter(p -> "ACTIVE".equals(p.getStatus().name()))
+                .collect(Collectors.toList());
+        
+        Page<Product> activePage = new PageImpl<>(
+                activeProducts, 
+                pageable, 
+                allProducts.getTotalElements()
+        );
+        
+        log.info("Found {} ACTIVE products for public access (page {}/{})", 
+                 activePage.getNumberOfElements(), 
+                 activePage.getNumber() + 1, 
+                 activePage.getTotalPages());
+        
+        return activePage;
     }
 
     public List<Product> getSellerProducts(Long sellerId) {

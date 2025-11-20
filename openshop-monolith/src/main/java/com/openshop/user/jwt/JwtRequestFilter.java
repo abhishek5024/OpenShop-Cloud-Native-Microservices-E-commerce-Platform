@@ -1,5 +1,6 @@
 package com.openshop.user.jwt;
 
+import com.openshop.user.model.User;
 import com.openshop.user.service.CustomUserDetailsService;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.MalformedJwtException;
@@ -19,6 +20,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * JWT Request Filter to validate JWT tokens and authenticate users.
@@ -106,10 +109,11 @@ public class JwtRequestFilter extends OncePerRequestFilter {
 
     /**
      * Authenticates the user based on JWT token
+     * Stores user ID and role in authentication details for @PreAuthorize access
      */
     private void authenticateUser(String username, String jwt, HttpServletRequest request, String requestURI) {
         try {
-            // Load user details
+            // Load user details (which includes User entity)
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
             // Validate token
@@ -123,8 +127,25 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                         userDetails.getAuthorities()
                 );
 
-                // Set authentication details
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                // Set authentication details with custom attributes
+                Map<String, Object> customDetails = new HashMap<>();
+                customDetails.put("request", request);
+                
+                // Extract user ID and role from UserDetails (CustomUserDetails should have User entity)
+                if (userDetails instanceof org.springframework.security.core.userdetails.User) {
+                    // Extract userId and role from JWT claims if needed
+                    try {
+                        Long userId = jwtUtil.extractUserId(jwt);
+                        String role = jwtUtil.extractRole(jwt);
+                        customDetails.put("userId", userId);
+                        customDetails.put("role", role);
+                        log.debug("Extracted userId: {} and role: {} from JWT", userId, role);
+                    } catch (Exception e) {
+                        log.warn("Could not extract userId/role from JWT: {}", e.getMessage());
+                    }
+                }
+                
+                authToken.setDetails(customDetails);
 
                 // Set authentication in SecurityContext
                 SecurityContextHolder.getContext().setAuthentication(authToken);

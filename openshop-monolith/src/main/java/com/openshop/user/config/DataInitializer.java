@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -102,7 +101,7 @@ public class DataInitializer {
             Product laptop = createProductIfNotExists(
                     "Gaming Laptop",
                     "High-performance gaming laptop with RTX 4060",
-                    "Electronics",
+                    "electronics",
                     1299.99,
                     "USD",
                     "LAPTOP-001",
@@ -113,7 +112,7 @@ public class DataInitializer {
             Product smartphone = createProductIfNotExists(
                     "Smartphone Pro",
                     "Latest flagship smartphone with 5G",
-                    "Electronics",
+                    "electronics",
                     899.99,
                     "USD",
                     "PHONE-001",
@@ -124,7 +123,7 @@ public class DataInitializer {
             Product headphones = createProductIfNotExists(
                     "Wireless Headphones",
                     "Noise-cancelling wireless headphones",
-                    "Electronics",
+                    "electronics",
                     199.99,
                     "USD",
                     "HEAD-001",
@@ -136,7 +135,7 @@ public class DataInitializer {
             Product tshirt = createProductIfNotExists(
                     "Designer T-Shirt",
                     "Premium cotton designer t-shirt",
-                    "Fashion",
+                    "clothing",
                     49.99,
                     "USD",
                     "TSHIRT-001",
@@ -147,7 +146,7 @@ public class DataInitializer {
             Product jeans = createProductIfNotExists(
                     "Slim Fit Jeans",
                     "Comfortable slim fit denim jeans",
-                    "Fashion",
+                    "clothing",
                     79.99,
                     "USD",
                     "JEANS-001",
@@ -158,7 +157,7 @@ public class DataInitializer {
             Product sneakers = createProductIfNotExists(
                     "Running Sneakers",
                     "Lightweight running sneakers",
-                    "Fashion",
+                    "clothing",
                     129.99,
                     "USD",
                     "SNEAK-001",

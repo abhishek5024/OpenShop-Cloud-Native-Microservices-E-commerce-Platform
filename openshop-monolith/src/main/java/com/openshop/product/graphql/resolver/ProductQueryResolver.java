@@ -118,8 +118,13 @@ public class ProductQueryResolver {
 
     private Long extractUserId(DataFetchingEnvironment env) {
         try {
-            String userIdStr = env.getGraphQlContext().get("X-User-Id");
-            return userIdStr != null ? Long.parseLong(userIdStr) : null;
+            Object userIdObj = env.getGraphQlContext().get("userId");
+            if (userIdObj instanceof Long) {
+                return (Long) userIdObj;
+            } else if (userIdObj instanceof String) {
+                return Long.parseLong((String) userIdObj);
+            }
+            return null;
         } catch (Exception e) {
             log.warn("Failed to extract user ID from context", e);
             return null;
@@ -128,7 +133,7 @@ public class ProductQueryResolver {
 
     private String extractUserRole(DataFetchingEnvironment env) {
         try {
-            return env.getGraphQlContext().get("X-User-Role");
+            return env.getGraphQlContext().get("role");
         } catch (Exception e) {
             log.warn("Failed to extract user role from context", e);
             return null;

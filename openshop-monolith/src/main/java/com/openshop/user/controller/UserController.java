@@ -5,14 +5,17 @@ import com.openshop.user.dto.UserDTO;
 
 import com.openshop.user.exception.UnauthorizedException;
 import com.openshop.user.exception.UserNotFoundException;
+import com.openshop.user.jwt.SecurityUtils;
 import com.openshop.user.mapper.UserMapper;
 import com.openshop.user.model.User;
 import com.openshop.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,34 +35,6 @@ public class UserController {
 
 
 
-    /**
-     * Get user by ID - Only ADMIN or the user themselves can view user details
-     *
-     * @param id ID of the user
-     * @return The UserDTO of the found user
-     */
-    @GetMapping("/{id}")
-    @Operation(summary = "Get user details by ID (Admin or self only)")
-    public ResponseEntity<UserDTO> getUser(
-            @PathVariable Long id,
-            @RequestHeader(value = "X-User-Id", required = false) Long requestingUserId,
-            @RequestHeader(value = "X-User-Role", required = false) String role) {
-        
-        log.info("User {} with role {} requesting user details for ID: {}", requestingUserId, role, id);
-        
-        // Only ADMIN or the user themselves can view user details
-        if (!"ADMIN".equalsIgnoreCase(role) || !id.equals(requestingUserId)) {
-                throw new UnauthorizedException("You can only view your own profile. Use /api/users/me to view your profile.");
-        }
-
-        User user = userService.getUserById(id);
-        if (user == null) {
-            throw new UserNotFoundException("User with ID " + id + " not found");
-        }
-
-        return ResponseEntity.ok(UserMapper.toDTO(user));
-    }
-
 
 
     /**
@@ -69,16 +44,11 @@ public class UserController {
      */
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete user by ID (Admin only)")
-    public ResponseEntity<Void> deleteUser(
-            @PathVariable Long id,
-            @RequestHeader(value = "X-User-Role", required = false) String role) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         
+        String role = SecurityUtils.getCurrentUserRole();
         log.warn("User with role {} attempting to delete user with ID: {}", role, id);
-        
-        // Only ADMIN can delete users
-        if (!"ADMIN".equalsIgnoreCase(role)) {
-            throw new UnauthorizedException("Only administrators can delete users");
-        }
 
         User user = userService.getUserById(id);
         if (user == null) {
@@ -99,6 +69,7 @@ public class UserController {
      */
     @Operation(summary = "Get My User Details", description = "Fetches the profile details of the currently logged-in user.")
     @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserDTO> getMyDetails(Authentication authentication) {
         String username = authentication.getName();
         log.info("Fetching profile for logged-in user: {}", username);
@@ -117,7 +88,8 @@ public class UserController {
      */
     @PutMapping("/me")
     @Operation(summary = "Update user information ")
-    public ResponseEntity<UserDTO> updateUser(Authentication authentication,@RequestBody User user) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<UserDTO> updateUser(Authentication authentication,@Valid @RequestBody User user) {
         String username = authentication.getName(); // Get the username of the logged-in user
         log.info("Fetching profile for logged-in user: {}", username);
 

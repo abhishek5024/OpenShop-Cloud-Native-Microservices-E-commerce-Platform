@@ -7,7 +7,7 @@ RUN mvn clean package -DskipTests
 
 FROM eclipse-temurin:25-jdk-alpine
 WORKDIR /app
-COPY --from=builder /app/target/openshop-monolith-1.0.0.jar app.jar
+COPY --from=builder /app/target/openshop-1.0.0.jar app.jar
 
 # Add curl for healthcheck
 RUN apk add --no-cache curl

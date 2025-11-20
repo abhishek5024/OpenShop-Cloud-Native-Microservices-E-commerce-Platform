@@ -6,7 +6,6 @@ import com.openshop.cart.model.CartItem;
 import com.openshop.cart.repository.CartRepository;
 import com.openshop.product.service.ProductService;
 import com.openshop.product.model.Product;
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

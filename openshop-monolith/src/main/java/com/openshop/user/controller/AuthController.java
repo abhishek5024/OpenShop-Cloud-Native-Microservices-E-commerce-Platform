@@ -2,12 +2,14 @@ package com.openshop.user.controller;
 
 import com.openshop.user.dto.LoginRequestDTO;
 import com.openshop.user.dto.LoginResponseDTO;
+import com.openshop.user.dto.RegisterRequestDTO;
 import com.openshop.user.jwt.JwtUtil;
 import com.openshop.user.mapper.UserMapper;
 import com.openshop.user.model.User;
 import com.openshop.user.service.UserDetailsImpl;
 import com.openshop.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -16,12 +18,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.Objects;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -47,32 +48,18 @@ public class AuthController {
      */
     @PostMapping("/login")
     @Operation(summary = "Authenticate user and return JWT token", description = "Authenticates the user with provided credentials (username or email) and returns a JWT token with user details.")
-    public ResponseEntity<Object> login(@RequestBody LoginRequestDTO loginRequestDTO) {
+    public ResponseEntity<Object> login(@Valid @RequestBody LoginRequestDTO loginRequestDTO) {
         // Determine which identifier to use (username or email)
-        String identifier = null;
-        String identifierType = null;
+        String identifier = loginRequestDTO.getUsername() != null && !loginRequestDTO.getUsername().trim().isEmpty()
+                ? loginRequestDTO.getUsername()
+                : loginRequestDTO.getEmail();
         
-        if (loginRequestDTO.getUsername() != null && !loginRequestDTO.getUsername().trim().isEmpty()) {
-            identifier = loginRequestDTO.getUsername();
-            identifierType = "username";
-        } else if (loginRequestDTO.getEmail() != null && !loginRequestDTO.getEmail().trim().isEmpty()) {
-            identifier = loginRequestDTO.getEmail();
-            identifierType = "email";
-        }
+        String identifierType = loginRequestDTO.getUsername() != null && !loginRequestDTO.getUsername().trim().isEmpty()
+                ? "username"
+                : "email";
         
-        // Validate that at least one identifier is provided
-        if (identifier == null) {
-            logger.warn("Login attempt without username or email");
-            return ResponseEntity.badRequest().body("Either username or email must be provided");
-        }
-        
-        // Validate password is provided
-        if (loginRequestDTO.getPassword() == null || loginRequestDTO.getPassword().trim().isEmpty()) {
-            logger.warn("Login attempt without password");
-            return ResponseEntity.badRequest().body("Password is required");
-        }
-        
-        logger.info("Attempting to authenticate user with {}: {}", identifierType, identifier);
+        // FIX S-002: Reduced logging - don't log actual identifier
+        logger.info("Attempting to authenticate user with {}", identifierType);
 
         // Authenticate the user
         Authentication authentication = authenticationManager.authenticate(
@@ -105,33 +92,49 @@ public class AuthController {
     /**
      * Registers a new user.
      *
-     * @param user The user object containing username and password.
      * @return ResponseEntity with status and message indicating the result of the registration.
      */
     @PostMapping("/register")
-    public ResponseEntity<Object> register(@RequestBody User user) throws URISyntaxException {
-        logger.info("Attempting to register user with username: {}", user.getUsername());
-
-        // Check if username or password is null
-        if (user.getUsername() == null || user.getPassword() == null || user.getEmail() == null) {
-            logger.warn("Username, password, or email is missing.");
-            return ResponseEntity.badRequest().body("Username, password, and email are required");
-        }
+    @Operation(summary = "Register new user", description = "Creates a new user account with validated credentials")
+    public ResponseEntity<Object> register(@Valid @RequestBody RegisterRequestDTO dto) throws URISyntaxException {
+        // FIX V-001, V-002, V-003: Use validated DTO instead of entity
+        // FIX S-002: Reduced logging
+        logger.info("User registration attempt");
 
         // Check if the username already exists
-        if (userService.findByUsername(user.getUsername()).isPresent()) {
-            logger.warn("Username already exists: {}", user.getUsername());
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Username already exists");
+        if (userService.findByUsername(dto.getUsername()).isPresent()) {
+            logger.warn("Registration failed - username already exists");
+            // FIX R-001: Return 409 CONFLICT instead of 400 BAD REQUEST
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Username already exists"));
         }
+
+        // Check if email already exists
+        if (userService.existsByEmail(dto.getEmail())) {
+            logger.warn("Registration failed - email already exists");
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("error", "Email already exists"));
+        }
+
+        // Convert DTO to entity
+        User user = User.builder()
+                .username(dto.getUsername())
+                .email(dto.getEmail())
+                .password(dto.getPassword())
+                .name(dto.getName())
+                .role(com.openshop.user.model.Role.CUSTOMER)
+                .build();
 
         // Register the user
         User createdUser = userService.createUser(user);
-        logger.info("User registered successfully: {}", user.getUsername());
+        logger.info("User registered successfully");
 
-        UriComponents uriComponents = UriComponentsBuilder
-                .fromPath("/api/users" + "/{id}")
-                .buildAndExpand(createdUser.getId());
-        URI locationHeaderUri = new URI(Objects.requireNonNull(uriComponents.getPath()));
+        // FIX R-002: Proper Location header
+        URI locationHeaderUri = UriComponentsBuilder
+                .fromPath("/api/users/{id}")
+                .buildAndExpand(createdUser.getId())
+                .toUri();
+        
         return ResponseEntity.created(locationHeaderUri).body(UserMapper.toDTO(createdUser));
     }
 

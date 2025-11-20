@@ -44,10 +44,10 @@ public class InventoryService {
     }
 
     @Transactional
-    public Inventory addStock(InventoryRequest req, Long userId, String role) {
+    public Inventory addStock(InventoryRequest req, Long userId) {
         UUID pid = req.getProductId();
-        log.info("Adding stock - productId: {}, quantity: {}, userId: {}, role: {}", 
-                req.getProductId(), req.getQuantity(), userId, role);
+        log.info("Adding stock - productId: {}, quantity: {}, userId: {}",
+                req.getProductId(), req.getQuantity(), userId);
         
         // Get product details directly from ProductService
         Product product = productService.getProductById(pid);
@@ -57,7 +57,7 @@ public class InventoryService {
         }
         
         // If user is a SELLER, verify they own the product
-        if ("SELLER".equalsIgnoreCase(role) && userId != null &&
+        if (userId != null &&
                 (product.getSellerId() == null || !product.getSellerId().equals(userId))) {
             log.warn("Unauthorized stock addition attempt - userId: {} does not own productId: {}", userId, req.getProductId());
             throw new RuntimeException("Unauthorized: You can only modify inventory for your own products");
@@ -103,6 +103,7 @@ public class InventoryService {
 
     /**
      * Reserve inventory for an order (used in order placement)
+     * FIX BL-001, BL-002: Uses pessimistic locking to prevent race conditions
      */
     @Transactional
     public void reserveInventory(InventoryRequest req) {
@@ -110,7 +111,8 @@ public class InventoryService {
         log.info("Reserving inventory - productId: {}, quantity: {}, orderId: {}", 
                 pid, req.getQuantity(), req.getOrderId());
         
-        Inventory inv = inventoryRepository.findByProductId(pid)
+        // FIX BL-001, BL-002: Use pessimistic write lock to prevent race conditions
+        Inventory inv = inventoryRepository.findByProductIdWithLock(pid)
                 .orElseThrow(() -> {
                     log.error("Cannot reserve inventory - product not found: {}", pid);
                     return new RuntimeException("Product not found in inventory: " + pid);
@@ -123,6 +125,7 @@ public class InventoryService {
             throw new RuntimeException("Insufficient stock available for product: " + pid);
         }
         
+        // Lock is held until transaction commits, preventing concurrent modifications
         inv.setReservedQuantity(inv.getReservedQuantity() + req.getQuantity());
         inventoryRepository.save(inv);
         log.info("Inventory reserved successfully - productId: {}, reservedQuantity: {}", 
@@ -131,12 +134,14 @@ public class InventoryService {
 
     /**
      * Confirm reservation and reduce actual stock (called after payment success)
+     * FIX BL-002: Uses pessimistic locking for thread safety
      */
     @Transactional
     public void confirmReservation(UUID productId, int quantity) {
         log.info("Confirming reservation - productId: {}, quantity: {}", productId, quantity);
         
-        Inventory inv = inventoryRepository.findByProductId(productId)
+        // Use pessimistic lock to prevent concurrent modifications
+        Inventory inv = inventoryRepository.findByProductIdWithLock(productId)
                 .orElseThrow(() -> new RuntimeException("Product not found in inventory: " + productId));
         
         inv.setQuantity(inv.getQuantity() - quantity);
@@ -148,12 +153,14 @@ public class InventoryService {
 
     /**
      * Release reservation (called on order failure/cancellation)
+     * FIX BL-002, BL-007: Uses pessimistic locking and properly releases inventory
      */
     @Transactional
     public void releaseReservation(UUID productId, int quantity) {
         log.info("Releasing reservation - productId: {}, quantity: {}", productId, quantity);
         
-        Inventory inv = inventoryRepository.findByProductId(productId)
+        // Use pessimistic lock to prevent concurrent modifications
+        Inventory inv = inventoryRepository.findByProductIdWithLock(productId)
                 .orElseThrow(() -> new RuntimeException("Product not found in inventory: " + productId));
         
         inv.setReservedQuantity(Math.max(0, inv.getReservedQuantity() - quantity));

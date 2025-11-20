@@ -16,5 +16,5 @@ public interface UserService {
     void deleteUser(Long id);
     List<User> getUsersByRole(Role role);
     Optional<User> findByUsername(String username);
+    boolean existsByEmail(String email);
 }
-

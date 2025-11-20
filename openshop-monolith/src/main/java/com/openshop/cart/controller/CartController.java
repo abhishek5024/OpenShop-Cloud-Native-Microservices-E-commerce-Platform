@@ -1,15 +1,22 @@
 package com.openshop.cart.controller;
 
+import com.openshop.cart.dto.AddCartItemRequestDTO;
 import com.openshop.cart.dto.CartItemDTO;
 import com.openshop.cart.model.Cart;
 import com.openshop.cart.model.CartItem;
 import com.openshop.cart.service.CartService;
 import com.openshop.cart.dto.CartDTO;
+import com.openshop.inventory.model.Inventory;
+import com.openshop.inventory.service.InventoryService;
 import com.openshop.order.service.OrderService;
 import com.openshop.order.model.Order;
+import com.openshop.user.jwt.SecurityUtils;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -22,46 +29,75 @@ public class CartController {
 
     private final CartService cartService;
     private final OrderService orderService;
+    private final InventoryService inventoryService;
 
     @GetMapping
-    public Cart getCart(@RequestHeader("X-User-Id") Long userId) {
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public Cart getCart() {
+        Long userId = SecurityUtils.getCurrentUserId();
         log.info("Fetching cart for userId: {}", userId);
         Cart cart = cartService.getCartByUserId(userId);
         log.debug("Cart retrieved for userId: {} with {} items", userId, cart.getItems() != null ? cart.getItems().size() : 0);
         return cart;
     }
 
-    @PostMapping("/add")
-    public Cart addItem(@RequestHeader("X-User-Id") Long userId, @RequestBody CartItem item) {
-        log.info("Adding item to cart for userId: {}, productId: {}, quantity: {}", userId, item.getProductId(), item.getQuantity());
+    @PostMapping("/items")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public Cart addItem(@Valid @RequestBody AddCartItemRequestDTO dto) {
+
+        Long userId = SecurityUtils.getCurrentUserId();
+        log.info("Adding item to cart for userId: {}, productId: {}, quantity: {}", 
+                 userId, dto.getProductId(), dto.getQuantity());
+        
+        CartItem item = CartItem.builder()
+                .productId(dto.getProductId())
+                .quantity(dto.getQuantity())
+                .build();
+        
         Cart cart = cartService.addItem(userId, item);
         log.info("Item successfully added to cart for userId: {}", userId);
         return cart;
     }
 
-    @DeleteMapping("/remove/{itemId}")
-    public Cart removeItem(@RequestHeader("X-User-Id") Long userId, @PathVariable Long itemId) {
+    @DeleteMapping("/items/{itemId}")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public Cart removeItem(@PathVariable Long itemId) {
+        Long userId = SecurityUtils.getCurrentUserId();
         log.info("Removing item from cart for userId: {}, itemId: {}", userId, itemId);
         Cart cart = cartService.removeItem(userId, itemId);
         log.info("Item successfully removed from cart for userId: {}", userId);
         return cart;
     }
 
-    @DeleteMapping("/clear")
-    public void clearCart(@RequestHeader("X-User-Id") Long userId) {
+    @DeleteMapping("/items")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public void clearCart() {
+        Long userId = SecurityUtils.getCurrentUserId();
         log.info("Clearing cart for userId: {}", userId);
         cartService.clearCart(userId);
         log.info("Cart successfully cleared for userId: {}", userId);
     }
 
     @PostMapping("/checkout")
-    public ResponseEntity<Object> checkout(@RequestHeader("X-User-Id") Long userId) {
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<Object> checkout() {
+        Long userId = SecurityUtils.getCurrentUserId();
         log.info("Checkout initiated for userId: {}", userId);
         Cart cart = cartService.getCartByUserId(userId);
 
         if (cart.getItems() == null || cart.getItems().isEmpty()) {
             log.warn("Checkout failed for userId: {} - Cart is empty", userId);
             return ResponseEntity.badRequest().body("Cart is empty. Cannot checkout.");
+        }
+
+
+        for (CartItem item : cart.getItems()) {
+            Inventory inventory = inventoryService.getByProductId(item.getProductId());
+            int available = inventory.getQuantity() - inventory.getReservedQuantity();
+            if (available < item.getQuantity()) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body("Insufficient stock for product: " + item.getProductId());
+            }
         }
 
         try {

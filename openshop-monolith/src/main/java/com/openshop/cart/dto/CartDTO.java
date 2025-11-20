@@ -14,4 +14,6 @@ import java.util.List;
 public class CartDTO {
     private Long userId;
     private List<CartItemDTO> items;
+
+    private String idempotencyKey;
 }

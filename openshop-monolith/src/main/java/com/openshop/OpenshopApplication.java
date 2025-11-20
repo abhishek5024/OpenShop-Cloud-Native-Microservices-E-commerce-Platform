@@ -26,10 +26,10 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
  */
 @SpringBootApplication
 @EnableTransactionManagement
-public class OpenshopMonolithApplication {
+public class OpenshopApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(OpenshopMonolithApplication.class, args);
+        SpringApplication.run(OpenshopApplication.class, args);
     }
 
 }
