@@ -132,7 +132,7 @@ public class ProductService{
     
     /**
      * Get all products with pagination support
-     * FIX R-008: Added pagination support
+     * Added pagination support
      */
     public Page<Product> getAllProducts(Long userId, String role, Pageable pageable) {
         log.info("Retrieving paginated products: userId={}, role={}, page={}, size={}", 

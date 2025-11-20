@@ -9,7 +9,7 @@ import lombok.Setter;
 
 /**
  * DTO for login requests
- * FIX V-002, V-005: Proper validation with custom constraint
+ * Proper validation with custom constraint
  */
 @Getter
 @Setter

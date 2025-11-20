@@ -6,7 +6,7 @@ import lombok.*;
 
 /**
  * DTO for creating products
- * FIX V-001, V-002, V-003, V-006, V-008, V-009, V-012, V-013: Proper validation for product creation
+ * Proper validation for product creation
  */
 @Getter
 @Setter

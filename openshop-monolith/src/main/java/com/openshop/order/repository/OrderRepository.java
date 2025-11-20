@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /**
  * Repository for Order entity
- * FIX R-008: Added pagination support
+ * Added pagination support
  */
 @Repository
 public interface OrderRepository extends JpaRepository<Order, UUID> {
@@ -21,7 +21,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     
     /**
      * Find orders by user ID with pagination support
-     * FIX R-008: Added for pagination
+     * Added for pagination
      */
     Page<Order> findByUserId(Long userId, Pageable pageable);
 

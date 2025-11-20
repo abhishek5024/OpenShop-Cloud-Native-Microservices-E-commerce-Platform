@@ -16,20 +16,30 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
 
 /**
  * REST controller for order management
- * FIX R-001: Correct HTTP status codes
- * FIX R-002: Location headers on resource creation
- * FIX R-004: Return DTOs instead of entities
- * FIX R-005: Clean URL patterns (POST /api/orders instead of /api/orders/placeCart)
- * FIX R-008: Pagination support
+ * Correct HTTP status codes
+ * Location headers on resource creation
+ * Return DTOs instead of entities
+ * Clean URL patterns (POST /api/orders instead of /api/orders/placeCart)
+ * Pagination support
  */
 @Slf4j
 @RestController
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
+@Tag(name = "Order Management", description = "APIs for managing customer orders")
+@SecurityRequirement(name = "bearer-jwt")
 public class OrderController {
 
     private final OrderService orderService;
@@ -39,16 +49,28 @@ public class OrderController {
 
     /**
      * Get orders for a specific user with pagination
-     * FIX R-008: Added pagination support
-     * FIX R-004: Returns Page<OrderResponseDTO>
+     * Added pagination support
+     * Returns Page<OrderResponseDTO>
      */
-    @PreAuthorize("hasRole('CUSTOMER')")
     @GetMapping
+    @Operation(
+        summary = "Get user's orders with pagination",
+        description = "Retrieve a paginated list of orders for the authenticated user. Users can only view their own orders."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Successfully retrieved orders list",
+                     content = @Content(schema = @Schema(implementation = Page.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "403", description = "Forbidden - Requires CUSTOMER role",
+                     content = @Content)
+    })
+    @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<Page<OrderResponseDTO>> getOrdersByUserId(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "DESC") String sortDir) {
+            @Parameter(description = "Page number (0-indexed)", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Number of items per page", example = "20") @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "Field to sort by", example = "createdAt") @RequestParam(defaultValue = "createdAt") String sortBy,
+            @Parameter(description = "Sort direction (ASC or DESC)", example = "DESC") @RequestParam(defaultValue = "DESC") String sortDir) {
         
         Long userId = SecurityUtils.getCurrentUserId();
         log.info("Fetching orders for userId: {}, page={}, size={}", userId, page, size);
@@ -62,7 +84,7 @@ public class OrderController {
         log.info("Retrieved {} orders for userId: {} (page {}/{})", 
                  orders.getNumberOfElements(), userId, page + 1, orders.getTotalPages());
         
-        // FIX R-004: Convert to DTOs
+        // Convert to DTOs
         Page<OrderResponseDTO> responseDTOs = orders.map(OrderMapper::toResponseDTO);
         
         return ResponseEntity.ok(responseDTOs);
@@ -70,11 +92,26 @@ public class OrderController {
 
     /**
      * Get a single order by ID
-     * FIX R-004: Returns OrderResponseDTO
+     * Returns OrderResponseDTO
      */
     @GetMapping("/{orderId}")
+    @Operation(
+        summary = "Get order by ID",
+        description = "Retrieve detailed information about a specific order. Users can only view their own orders unless they have ADMIN role."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Order successfully retrieved",
+                     content = @Content(schema = @Schema(implementation = OrderResponseDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "403", description = "Forbidden - Not authorized to view this order",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "Order not found",
+                     content = @Content)
+    })
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<OrderResponseDTO> getOrderById(@PathVariable UUID orderId) {
+    public ResponseEntity<OrderResponseDTO> getOrderById(
+            @Parameter(description = "Order ID", required = true) @PathVariable UUID orderId) {
         
         Long userId = SecurityUtils.getCurrentUserId();
         String role = SecurityUtils.getCurrentUserRole();
@@ -89,7 +126,7 @@ public class OrderController {
             return ResponseEntity.status(403).build();
         }
         
-        // FIX R-004: Return DTO instead of entity
+        // Return DTO instead of entity
         OrderResponseDTO responseDTO = OrderMapper.toResponseDTO(order);
         
         return ResponseEntity.ok(responseDTO);
@@ -97,18 +134,32 @@ public class OrderController {
 
     /**
      * Update order status (combined endpoint for cancel and admin updates)
-     * FIX R-001: Returns proper status codes (200 OK on success, 403 FORBIDDEN on unauthorized)
-     * FIX R-004: Returns OrderResponseDTO
+     * Returns proper status codes (200 OK on success, 403 FORBIDDEN on unauthorized)
+     * Returns OrderResponseDTO
 
      * Supports two use cases:
      * 1. User cancellation: User can cancel their own order (status=CANCELLED)
      * 2. Admin status update: Admin can update order to any status
      */
     @PutMapping("/{orderId}/status")
+    @Operation(
+        summary = "Update order status",
+        description = "Update the status of an order. Customers can cancel their own orders (status=CANCELLED). Admins can update to any status."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Order status successfully updated",
+                     content = @Content(schema = @Schema(implementation = OrderResponseDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "403", description = "Forbidden - Not authorized to update this order",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "Order not found",
+                     content = @Content)
+    })
     @PreAuthorize("hasAnyRole('CUSTOMER')")
     public ResponseEntity<OrderResponseDTO> updateOrderStatus(
-            @PathVariable UUID orderId,
-            @RequestParam String status) {
+            @Parameter(description = "Order ID", required = true) @PathVariable UUID orderId,
+            @Parameter(description = "New order status (e.g., CANCELLED, SHIPPED, DELIVERED)", required = true) @RequestParam String status) {
         
         Long userId = SecurityUtils.getCurrentUserId();
         String role = SecurityUtils.getCurrentUserRole();
@@ -137,7 +188,7 @@ public class OrderController {
             // Unauthorized: neither admin nor owner trying to cancel
             log.warn("Unauthorized status update attempt - order: {}, user: {}, role: {}, status: {}", 
                      orderId, userId, role, status);
-            // FIX R-001: Return 403 FORBIDDEN for unauthorized access
+            // Return 403 FORBIDDEN for unauthorized access
             return ResponseEntity.status(403).build();
         }
         
@@ -146,7 +197,7 @@ public class OrderController {
         
         log.info("Order status updated successfully: {} -> {}", orderId, status);
         
-        // FIX R-004: Return DTO instead of entity
+        // Return DTO instead of entity
         OrderResponseDTO responseDTO = OrderMapper.toResponseDTO(updatedOrder);
         
         return ResponseEntity.ok(responseDTO);

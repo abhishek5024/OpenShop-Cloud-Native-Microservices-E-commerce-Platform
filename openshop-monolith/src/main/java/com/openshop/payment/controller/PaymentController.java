@@ -7,12 +7,22 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.UUID;
 
 @Slf4j
 @RestController
 @RequestMapping("/api/payments")
+@Tag(name = "Payment Management", description = "APIs for managing payment processing and transactions")
+@SecurityRequirement(name = "bearer-jwt")
 public class PaymentController {
 
     private final PaymentService paymentService;
@@ -26,9 +36,21 @@ public class PaymentController {
      * Returns 201 Created with Location header
      */
     @PostMapping
+    @Operation(
+        summary = "Initiate a payment",
+        description = "Initiate a new payment transaction for an order. Supports idempotency using Idempotency-Key header."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "Payment successfully initiated",
+                     content = @Content(schema = @Schema(implementation = Payment.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request body or validation error",
+                     content = @Content),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content)
+    })
     public ResponseEntity<Payment> initiatePayment(
             @Valid @RequestBody InitiatePaymentRequestDTO paymentRequest, 
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @Parameter(description = "Idempotency key to prevent duplicate payments") @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         // Generate idempotency key if not provided
         if (idempotencyKey == null || idempotencyKey.isEmpty()) {
             idempotencyKey = paymentRequest.getOrderId().toString() + "-payment";
@@ -54,7 +76,20 @@ public class PaymentController {
      * Returns 200 OK
      */
     @PutMapping("/{orderId}/confirm")
-    public ResponseEntity<Payment> confirmPayment(@PathVariable UUID orderId) {
+    @Operation(
+        summary = "Confirm payment",
+        description = "Confirm that a payment has been successfully processed for an order."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Payment successfully confirmed",
+                     content = @Content(schema = @Schema(implementation = Payment.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "Payment not found",
+                     content = @Content)
+    })
+    public ResponseEntity<Payment> confirmPayment(
+            @Parameter(description = "Order ID", required = true) @PathVariable UUID orderId) {
         log.info("Confirming payment for orderId: {}", orderId);
         Payment payment = paymentService.confirmPayment(orderId);
         log.info("Payment confirmed successfully - orderId: {}, transactionId: {}", orderId, payment.getTransactionId());
@@ -66,7 +101,20 @@ public class PaymentController {
      * Returns 200 OK
      */
     @PutMapping("/{orderId}/fail")
-    public ResponseEntity<Payment> failPayment(@PathVariable UUID orderId) {
+    @Operation(
+        summary = "Mark payment as failed",
+        description = "Mark a payment transaction as failed for an order."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Payment marked as failed",
+                     content = @Content(schema = @Schema(implementation = Payment.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "Payment not found",
+                     content = @Content)
+    })
+    public ResponseEntity<Payment> failPayment(
+            @Parameter(description = "Order ID", required = true) @PathVariable UUID orderId) {
         log.warn("Marking payment as failed for orderId: {}", orderId);
         Payment payment = paymentService.failPayment(orderId);
         log.warn("Payment failed - orderId: {}, transactionId: {}", orderId, payment.getTransactionId());
@@ -78,7 +126,20 @@ public class PaymentController {
      * Returns 200 OK or 404 Not Found
      */
     @GetMapping("/{orderId}")
-    public ResponseEntity<Payment> getPaymentStatus(@PathVariable UUID orderId) {
+    @Operation(
+        summary = "Get payment status",
+        description = "Retrieve the payment status and details for a specific order."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Payment status retrieved",
+                     content = @Content(schema = @Schema(implementation = Payment.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "Payment not found",
+                     content = @Content)
+    })
+    public ResponseEntity<Payment> getPaymentStatus(
+            @Parameter(description = "Order ID", required = true) @PathVariable UUID orderId) {
         log.debug("Payment status check - orderId: {}", orderId);
         return paymentService.getPaymentStatus(orderId)
                 .map(payment -> {
@@ -97,7 +158,20 @@ public class PaymentController {
      * Returns 200 OK
      */
     @DeleteMapping("/{orderId}")
-    public ResponseEntity<Payment> cancelPayment(@PathVariable UUID orderId) {
+    @Operation(
+        summary = "Cancel/refund payment",
+        description = "Cancel or refund a payment transaction. This is a compensation endpoint for the Saga pattern."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Payment successfully cancelled/refunded",
+                     content = @Content(schema = @Schema(implementation = Payment.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "Payment not found",
+                     content = @Content)
+    })
+    public ResponseEntity<Payment> cancelPayment(
+            @Parameter(description = "Order ID", required = true) @PathVariable UUID orderId) {
         log.info("Payment cancellation request - orderId: {}", orderId);
         Payment payment = paymentService.cancelPayment(orderId);
         log.info("Payment cancelled/refunded - orderId: {}, transactionId: {}, status: {}", 

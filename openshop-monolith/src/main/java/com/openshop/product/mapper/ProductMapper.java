@@ -5,7 +5,7 @@ import com.openshop.product.model.Product;
 
 /**
  * Mapper utility for converting Product entities to DTOs
- * FIX R-004: Proper entity-to-DTO conversion
+ * Proper entity-to-DTO conversion
  */
 public class ProductMapper {
     

@@ -6,7 +6,7 @@ import java.lang.annotation.*;
 
 /**
  * Custom validation annotation to ensure either username or email is provided for login
- * FIX V-005: Move validation logic from controller to declarative constraint
+ * Move validation logic from controller to declarative constraint
  */
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)

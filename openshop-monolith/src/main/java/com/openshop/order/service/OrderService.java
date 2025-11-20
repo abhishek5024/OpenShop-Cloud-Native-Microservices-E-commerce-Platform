@@ -4,15 +4,14 @@ import com.openshop.cart.dto.CartDTO;
 import com.openshop.inventory.dto.InventoryRequest;
 import com.openshop.order.exception.OrderNotFoundException;
 import com.openshop.order.exception.OrderPlacementException;
-import com.openshop.payment.dto.PaymentRequest;
+
 import com.openshop.order.model.Order;
 import com.openshop.order.model.OrderItem;
 import com.openshop.order.repository.OrderRepository;
 import com.openshop.inventory.service.InventoryService;
 import com.openshop.payment.service.PaymentService;
 import com.openshop.cart.service.CartService;
-import com.openshop.notification.service.NotificationService;
-import com.openshop.shipping.service.ShippingService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -35,7 +34,6 @@ public class OrderService {
     private final InventoryService inventoryService;
     private final PaymentService paymentService;
     private final CartService cartService;
-    private final NotificationService notificationService;
 
     /**
      * Place an order from cart with ACID transaction support.
@@ -168,7 +166,7 @@ public class OrderService {
     
     /**
      * Get all orders with pagination (admin function)
-     * FIX R-008: Added pagination support
+     * Added pagination support
      */
     public Page<Order> getAllOrders(Pageable pageable) {
         log.info("Fetching all orders with pagination: page={}, size={}", 
@@ -185,7 +183,7 @@ public class OrderService {
     
     /**
      * Get orders for a specific user with pagination
-     * FIX R-008: Added pagination support
+     * Added pagination support
      */
     public Page<Order> getOrdersByUserId(Long userId, Pageable pageable) {
         log.info("Fetching orders for user {} with pagination: page={}, size={}", 

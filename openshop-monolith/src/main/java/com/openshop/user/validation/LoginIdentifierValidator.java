@@ -6,7 +6,7 @@ import jakarta.validation.ConstraintValidatorContext;
 
 /**
  * Validator implementation for LoginIdentifierValid annotation
- * FIX V-005: Validates that either username or email is provided for login
+ * Validates that either username or email is provided for login
  */
 public class LoginIdentifierValidator implements ConstraintValidator<LoginIdentifierValid, LoginRequestDTO> {
     

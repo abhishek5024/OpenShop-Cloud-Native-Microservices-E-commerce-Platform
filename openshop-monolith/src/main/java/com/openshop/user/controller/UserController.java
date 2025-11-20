@@ -10,6 +10,12 @@ import com.openshop.user.mapper.UserMapper;
 import com.openshop.user.model.User;
 import com.openshop.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +35,8 @@ import java.util.Optional;
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 @Slf4j
+@Tag(name = "User Management", description = "APIs for managing user accounts and profiles")
+@SecurityRequirement(name = "bearer-jwt")
 public class UserController {
 
     private final UserService userService;
@@ -43,7 +51,19 @@ public class UserController {
      * @param id ID of the user to delete
      */
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete user by ID (Admin only)")
+    @Operation(
+        summary = "Delete user by ID",
+        description = "Delete a user account by their ID. Only accessible to users with ADMIN role."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "204", description = "User successfully deleted"),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token", 
+                     content = @Content),
+        @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role", 
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "User not found", 
+                     content = @Content)
+    })
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         
@@ -67,8 +87,19 @@ public class UserController {
      * @param authentication Spring Security Authentication object (auto-injected).
      * @return User details if found, otherwise HTTP 404.
      */
-    @Operation(summary = "Get My User Details", description = "Fetches the profile details of the currently logged-in user.")
     @GetMapping("/me")
+    @Operation(
+        summary = "Get current user profile",
+        description = "Fetches the profile details of the currently authenticated user."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Successfully retrieved user profile",
+                     content = @Content(schema = @Schema(implementation = UserDTO.class))),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "User not found",
+                     content = @Content)
+    })
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UserDTO> getMyDetails(Authentication authentication) {
         String username = authentication.getName();
@@ -87,9 +118,22 @@ public class UserController {
      * @return Updated UserDTO
      */
     @PutMapping("/me")
-    @Operation(summary = "Update user information ")
+    @Operation(
+        summary = "Update current user profile",
+        description = "Update the profile information of the currently authenticated user."
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "User profile successfully updated",
+                     content = @Content(schema = @Schema(implementation = UserDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Invalid request body or validation error",
+                     content = @Content),
+        @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+                     content = @Content),
+        @ApiResponse(responseCode = "404", description = "User not found",
+                     content = @Content)
+    })
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<UserDTO> updateUser(Authentication authentication,@Valid @RequestBody User user) {
+    public ResponseEntity<UserDTO> updateUser(Authentication authentication, @Valid @RequestBody User user) {
         String username = authentication.getName(); // Get the username of the logged-in user
         log.info("Fetching profile for logged-in user: {}", username);
 

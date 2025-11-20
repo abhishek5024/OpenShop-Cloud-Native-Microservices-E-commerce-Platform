@@ -1,184 +1,247 @@
-package com.openshop.product.controller;
+// package com.openshop.product.controller;
 
-import com.openshop.product.dto.CreateProductRequestDTO;
-import com.openshop.product.dto.ProductResponseDTO;
-import com.openshop.product.mapper.ProductMapper;
-import com.openshop.product.model.Product;
-import com.openshop.product.service.ProductService;
-import com.openshop.user.jwt.SecurityUtils;
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+// import com.openshop.product.dto.CreateProductRequestDTO;
+// import com.openshop.product.dto.ProductResponseDTO;
+// import com.openshop.product.mapper.ProductMapper;
+// import com.openshop.product.model.Product;
+// import com.openshop.product.service.ProductService;
+// import com.openshop.user.jwt.SecurityUtils;
+// import jakarta.validation.Valid;
+// import lombok.RequiredArgsConstructor;
+// import lombok.extern.slf4j.Slf4j;
+// import org.springframework.data.domain.Page;
+// import org.springframework.data.domain.PageRequest;
+// import org.springframework.data.domain.Pageable;
+// import org.springframework.data.domain.Sort;
+// import org.springframework.http.ResponseEntity;
+// import org.springframework.security.access.prepost.PreAuthorize;
+// import org.springframework.web.bind.annotation.*;
+// import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+// import io.swagger.v3.oas.annotations.Operation;
+// import io.swagger.v3.oas.annotations.Parameter;
+// import io.swagger.v3.oas.annotations.media.Content;
+// import io.swagger.v3.oas.annotations.media.Schema;
+// import io.swagger.v3.oas.annotations.responses.ApiResponse;
+// import io.swagger.v3.oas.annotations.responses.ApiResponses;
+// import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+// import io.swagger.v3.oas.annotations.tags.Tag;
 
-import java.net.URI;
-import java.util.UUID;
+// import java.net.URI;
+// import java.util.UUID;
 
-/**
- * REST controller for product management
- * FIX R-001: Correct HTTP status codes
- * FIX R-002: Location headers on resource creation
- * FIX R-004: Return DTOs instead of entities
- * FIX R-005: Clean URL patterns (removed /update prefix)
- * FIX R-008: Pagination support
- */
-@RestController
-@RequestMapping("/api/products")
-@RequiredArgsConstructor
-@Slf4j
-public class ProductController {
+// /**
+//  * REST controller for product management
+//  * Correct HTTP status codes
+//  * Location headers on resource creation
+//  * Return DTOs instead of entities
+//  * Clean URL patterns (removed /update prefix)
+//  * Pagination support
+//  */
+// @RestController
+// @RequestMapping("/api/products")
+// @RequiredArgsConstructor
+// @Slf4j
+// @Tag(name = "Product Management", description = "APIs for managing products in the catalog")
+// @SecurityRequirement(name = "bearer-jwt")
+// public class ProductController {
 
-    private final ProductService productService;
+//     private final ProductService productService;
 
-    /**
-     * Create a new product
-     * FIX R-001: Returns 201 CREATED instead of 200 OK
-     * FIX R-002: Includes Location header pointing to created resource
-     * FIX R-004: Uses CreateProductRequestDTO instead of Product entity
-     */
-    @PostMapping
-    @PreAuthorize("hasRole('SELLER')")
-    public ResponseEntity<ProductResponseDTO> createProduct(
-            @Valid @RequestBody CreateProductRequestDTO request) {
+//     /**
+//      * Create a new product
+//      * Returns 201 CREATED instead of 200 OK
+//      * Includes Location header pointing to created resource
+//      * Uses CreateProductRequestDTO instead of Product entity
+//      */
+//     @PostMapping
+//     @Operation(
+//         summary = "Create a new product",
+//         description = "Create a new product in the catalog. Only accessible to users with SELLER role."
+//     )
+//     @ApiResponses(value = {
+//         @ApiResponse(responseCode = "201", description = "Product successfully created",
+//                      content = @Content(schema = @Schema(implementation = ProductResponseDTO.class))),
+//         @ApiResponse(responseCode = "400", description = "Invalid request body or validation error",
+//                      content = @Content),
+//         @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+//                      content = @Content),
+//         @ApiResponse(responseCode = "403", description = "Forbidden - Requires SELLER role",
+//                      content = @Content)
+//     })
+//     @PreAuthorize("hasRole('SELLER')")
+//     public ResponseEntity<ProductResponseDTO> createProduct(
+//             @Valid @RequestBody CreateProductRequestDTO request) {
         
-        Long userId = SecurityUtils.getCurrentUserId();
-        String role = SecurityUtils.getCurrentUserRole();
+//         Long userId = SecurityUtils.getCurrentUserId();
+//         String role = SecurityUtils.getCurrentUserRole();
         
-        log.info("Received request to create product: name={}, category={}, userId={}, role={}", 
-                 request.getName(), request.getCategory(), userId, role);
+//         log.info("Received request to create product: name={}, category={}, userId={}, role={}", 
+//                  request.getName(), request.getCategory(), userId, role);
         
-        // Convert DTO to entity
-        Product product = Product.builder()
-                .name(request.getName())
-                .description(request.getDescription())
-                .category(request.getCategory())
-                .price(request.getPrice())
-                .currency(request.getCurrency())
-                .sku(request.getSku())
-                .imageUrl(request.getImageUrl())
-                .sellerId(userId)
-                .build();
+//         // Convert DTO to entity
+//         Product product = Product.builder()
+//                 .name(request.getName())
+//                 .description(request.getDescription())
+//                 .category(request.getCategory())
+//                 .price(request.getPrice())
+//                 .currency(request.getCurrency())
+//                 .sku(request.getSku())
+//                 .imageUrl(request.getImageUrl())
+//                 .sellerId(userId)
+//                 .build();
         
-        log.debug("Creating product for seller {}: {}", userId, product);
-        Product createdProduct = productService.addProduct(product);
+//         log.debug("Creating product for seller {}: {}", userId, product);
+//         Product createdProduct = productService.addProduct(product);
         
-        log.info("Product created successfully: id={}, name={}, sellerId={}", 
-                 createdProduct.getId(), createdProduct.getName(), createdProduct.getSellerId());
+//         log.info("Product created successfully: id={}, name={}, sellerId={}", 
+//                  createdProduct.getId(), createdProduct.getName(), createdProduct.getSellerId());
         
-        // FIX R-002: Build Location header
-        URI location = ServletUriComponentsBuilder
-                .fromCurrentRequest()
-                .path("/{id}")
-                .buildAndExpand(createdProduct.getId())
-                .toUri();
+//         // Build Location header
+//         URI location = ServletUriComponentsBuilder
+//                 .fromCurrentRequest()
+//                 .path("/{id}")
+//                 .buildAndExpand(createdProduct.getId())
+//                 .toUri();
         
-        // FIX R-004: Return DTO instead of entity
-        ProductResponseDTO responseDTO = ProductMapper.toResponseDTO(createdProduct);
+//         // Return DTO instead of entity
+//         ProductResponseDTO responseDTO = ProductMapper.toResponseDTO(createdProduct);
         
-        // FIX R-001: Return 201 CREATED with Location header
-        return ResponseEntity.created(location).body(responseDTO);
-    }
+//         // Return 201 CREATED with Location header
+//         return ResponseEntity.created(location).body(responseDTO);
+//     }
 
-    /**
-     * Update an existing product
-     * FIX R-005: Clean URL pattern (PUT /api/products/{id} instead of PUT /api/products/update/{id})
-     * FIX R-004: Returns DTO instead of entity
-     */
-    @PutMapping("/{id}")
-    @PreAuthorize("hasRole('SELLER')")
-    public ResponseEntity<ProductResponseDTO> updateProduct(
-            @PathVariable UUID id,
-            @Valid @RequestBody CreateProductRequestDTO request) {
+//     /**
+//      * Update an existing product
+//      * Clean URL pattern (PUT /api/products/{id} instead of PUT /api/products/update/{id})
+//      * Returns DTO instead of entity
+//      */
+//     @PutMapping("/{id}")
+//     @Operation(
+//         summary = "Update an existing product",
+//         description = "Update product details. Only the product owner (seller) can update their products."
+//     )
+//     @ApiResponses(value = {
+//         @ApiResponse(responseCode = "200", description = "Product successfully updated",
+//                      content = @Content(schema = @Schema(implementation = ProductResponseDTO.class))),
+//         @ApiResponse(responseCode = "400", description = "Invalid request body or validation error",
+//                      content = @Content),
+//         @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+//                      content = @Content),
+//         @ApiResponse(responseCode = "403", description = "Forbidden - Not the product owner or requires SELLER role",
+//                      content = @Content),
+//         @ApiResponse(responseCode = "404", description = "Product not found",
+//                      content = @Content)
+//     })
+//     @PreAuthorize("hasRole('SELLER')")
+//     public ResponseEntity<ProductResponseDTO> updateProduct(
+//             @Parameter(description = "Product ID", required = true) @PathVariable UUID id,
+//             @Valid @RequestBody CreateProductRequestDTO request) {
         
-        Long userId = SecurityUtils.getCurrentUserId();
-        String role = SecurityUtils.getCurrentUserRole();
+//         Long userId = SecurityUtils.getCurrentUserId();
+//         String role = SecurityUtils.getCurrentUserRole();
         
-        log.info("Received request to update product: id={}, userId={}, role={}", id, userId, role);
+//         log.info("Received request to update product: id={}, userId={}, role={}", id, userId, role);
         
-        // Convert DTO to entity
-        Product productUpdate = Product.builder()
-                .name(request.getName())
-                .description(request.getDescription())
-                .category(request.getCategory())
-                .price(request.getPrice())
-                .currency(request.getCurrency())
-                .sku(request.getSku())
-                .imageUrl(request.getImageUrl())
-                .build();
+//         // Convert DTO to entity
+//         Product productUpdate = Product.builder()
+//                 .name(request.getName())
+//                 .description(request.getDescription())
+//                 .category(request.getCategory())
+//                 .price(request.getPrice())
+//                 .currency(request.getCurrency())
+//                 .sku(request.getSku())
+//                 .imageUrl(request.getImageUrl())
+//                 .build();
         
-        log.debug("Updating product {} for seller {}", id, userId);
-        Product updatedProduct = productService.updateProduct(id, productUpdate, userId);
+//         log.debug("Updating product {} for seller {}", id, userId);
+//         Product updatedProduct = productService.updateProduct(id, productUpdate, userId);
         
-        log.info("Product updated successfully: id={}, name={}, price={}", 
-                 updatedProduct.getId(), updatedProduct.getName(), updatedProduct.getPrice());
+//         log.info("Product updated successfully: id={}, name={}, price={}", 
+//                  updatedProduct.getId(), updatedProduct.getName(), updatedProduct.getPrice());
         
-        // FIX R-004: Return DTO instead of entity
-        ProductResponseDTO responseDTO = ProductMapper.toResponseDTO(updatedProduct);
+//         // Return DTO instead of entity
+//         ProductResponseDTO responseDTO = ProductMapper.toResponseDTO(updatedProduct);
         
-        return ResponseEntity.ok(responseDTO);
-    }
+//         return ResponseEntity.ok(responseDTO);
+//     }
 
-    /**
-     * Get a single product by ID
-     * FIX R-004: Returns DTO instead of entity
-     */
-    @GetMapping("/{id}")
-    public ResponseEntity<ProductResponseDTO> getProduct(@PathVariable UUID id) {
+//     /**
+//      * Get a single product by ID
+//      * Returns DTO instead of entity
+//      */
+//     @GetMapping("/{id}")
+//     @Operation(
+//         summary = "Get product by ID",
+//         description = "Retrieve detailed information about a specific product by its ID."
+//     )
+//     @ApiResponses(value = {
+//         @ApiResponse(responseCode = "200", description = "Product successfully retrieved",
+//                      content = @Content(schema = @Schema(implementation = ProductResponseDTO.class))),
+//         @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+//                      content = @Content),
+//         @ApiResponse(responseCode = "404", description = "Product not found",
+//                      content = @Content)
+//     })
+//     public ResponseEntity<ProductResponseDTO> getProduct(
+//             @Parameter(description = "Product ID", required = true) @PathVariable UUID id) {
         
-        Long userId = SecurityUtils.getCurrentUserId();
-        String role = SecurityUtils.getCurrentUserRole();
+//         Long userId = SecurityUtils.getCurrentUserId();
+//         String role = SecurityUtils.getCurrentUserRole();
         
-        log.info("Received request to get product: id={}, userId={}, role={}", id, userId, role);
+//         log.info("Received request to get product: id={}, userId={}, role={}", id, userId, role);
         
-        Product product = productService.getProductById(id, userId, role);
+//         Product product = productService.getProductById(id, userId, role);
         
-        log.debug("Product retrieved: id={}, name={}, status={}", 
-                  product.getId(), product.getName(), product.getStatus());
+//         log.debug("Product retrieved: id={}, name={}, status={}", 
+//                   product.getId(), product.getName(), product.getStatus());
         
-        // FIX R-004: Return DTO instead of entity
-        ProductResponseDTO responseDTO = ProductMapper.toResponseDTO(product);
+//         // Return DTO instead of entity
+//         ProductResponseDTO responseDTO = ProductMapper.toResponseDTO(product);
         
-        return ResponseEntity.ok(responseDTO);
-    }
+//         return ResponseEntity.ok(responseDTO);
+//     }
 
-    /**
-     * Get all products with pagination support
-     * FIX R-008: Added pagination with page, size, sortBy, and sortDir parameters
-     * FIX R-004: Returns Page<ProductResponseDTO> instead of List<Product>
-     */
-    @GetMapping
-    public ResponseEntity<Page<ProductResponseDTO>> getAllProducts(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "DESC") String sortDir) {
+//     /**
+//      * Get all products with pagination support
+//      * Added pagination with page, size, sortBy, and sortDir parameters
+//      * Returns Page<ProductResponseDTO> instead of List<Product>
+//      */
+//     @GetMapping
+//     @Operation(
+//         summary = "Get all products with pagination",
+//         description = "Retrieve a paginated list of products. Supports sorting and filtering."
+//     )
+//     @ApiResponses(value = {
+//         @ApiResponse(responseCode = "200", description = "Successfully retrieved products list",
+//                      content = @Content(schema = @Schema(implementation = Page.class))),
+//         @ApiResponse(responseCode = "401", description = "Unauthorized - Invalid or missing JWT token",
+//                      content = @Content)
+//     })
+//     public ResponseEntity<Page<ProductResponseDTO>> getAllProducts(
+//             @Parameter(description = "Page number (0-indexed)", example = "0") @RequestParam(defaultValue = "0") int page,
+//             @Parameter(description = "Number of items per page", example = "20") @RequestParam(defaultValue = "20") int size,
+//             @Parameter(description = "Field to sort by", example = "createdAt") @RequestParam(defaultValue = "createdAt") String sortBy,
+//             @Parameter(description = "Sort direction (ASC or DESC)", example = "DESC") @RequestParam(defaultValue = "DESC") String sortDir) {
         
-        Long userId = SecurityUtils.getCurrentUserId();
-        String role = SecurityUtils.getCurrentUserRole();
+//         Long userId = SecurityUtils.getCurrentUserId();
+//         String role = SecurityUtils.getCurrentUserRole();
         
-        log.info("Received request to get all products: page={}, size={}, sortBy={}, sortDir={}, userId={}, role={}", 
-                 page, size, sortBy, sortDir, userId, role);
+//         log.info("Received request to get all products: page={}, size={}, sortBy={}, sortDir={}, userId={}, role={}", 
+//                  page, size, sortBy, sortDir, userId, role);
         
-        // Build pageable with sorting
-        Sort.Direction direction = sortDir.equalsIgnoreCase("ASC") ? Sort.Direction.ASC : Sort.Direction.DESC;
-        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortBy));
+//         // Build pageable with sorting
+//         Sort.Direction direction = sortDir.equalsIgnoreCase("ASC") ? Sort.Direction.ASC : Sort.Direction.DESC;
+//         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortBy));
         
-        // Get paginated products from service
-        Page<Product> products = productService.getAllProducts(userId, role, pageable);
+//         // Get paginated products from service
+//         Page<Product> products = productService.getAllProducts(userId, role, pageable);
         
-        log.info("Retrieved {} products (page {}/{}) for user {} with role {}", 
-                 products.getNumberOfElements(), page + 1, products.getTotalPages(), userId, role);
+//         log.info("Retrieved {} products (page {}/{}) for user {} with role {}", 
+//                  products.getNumberOfElements(), page + 1, products.getTotalPages(), userId, role);
         
-        // FIX R-004: Convert Page<Product> to Page<ProductResponseDTO>
-        Page<ProductResponseDTO> responseDTOs = products.map(ProductMapper::toResponseDTO);
+//         // Convert Page<Product> to Page<ProductResponseDTO>
+//         Page<ProductResponseDTO> responseDTOs = products.map(ProductMapper::toResponseDTO);
         
-        return ResponseEntity.ok(responseDTOs);
-    }
-}
+//         return ResponseEntity.ok(responseDTOs);
+//     }
+// }

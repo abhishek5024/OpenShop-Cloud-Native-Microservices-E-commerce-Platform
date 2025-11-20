@@ -58,7 +58,7 @@ public class AuthController {
                 ? "username"
                 : "email";
         
-        // FIX S-002: Reduced logging - don't log actual identifier
+        // Reduced logging - don't log actual identifier
         logger.info("Attempting to authenticate user with {}", identifierType);
 
         // Authenticate the user
@@ -97,14 +97,14 @@ public class AuthController {
     @PostMapping("/register")
     @Operation(summary = "Register new user", description = "Creates a new user account with validated credentials")
     public ResponseEntity<Object> register(@Valid @RequestBody RegisterRequestDTO dto) throws URISyntaxException {
-        // FIX V-001, V-002, V-003: Use validated DTO instead of entity
-        // FIX S-002: Reduced logging
+        // Use validated DTO instead of entity
+        // Reduced logging
         logger.info("User registration attempt");
 
         // Check if the username already exists
         if (userService.findByUsername(dto.getUsername()).isPresent()) {
             logger.warn("Registration failed - username already exists");
-            // FIX R-001: Return 409 CONFLICT instead of 400 BAD REQUEST
+            // Return 409 CONFLICT instead of 400 BAD REQUEST
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "Username already exists"));
         }
@@ -129,7 +129,7 @@ public class AuthController {
         User createdUser = userService.createUser(user);
         logger.info("User registered successfully");
 
-        // FIX R-002: Proper Location header
+        // Proper Location header
         URI locationHeaderUri = UriComponentsBuilder
                 .fromPath("/api/users/{id}")
                 .buildAndExpand(createdUser.getId())

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * DTO for order items in responses
- * FIX R-004: Separate DTO to avoid entity exposure
+ * Separate DTO to avoid entity exposure
  */
 @Getter
 @Setter

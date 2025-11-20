@@ -6,7 +6,7 @@ import lombok.*;
 
 /**
  * DTO for user registration requests
- * FIX V-001, V-002: Proper validation annotations
+ * Proper validation annotations
  */
 @Getter
 @Setter

@@ -42,7 +42,7 @@ public class ProductMutationResolver {
             return ProductResponse.error("User ID is required");
         }
         
-        // FIX V-010: Manual validation for GraphQL input (Bean Validation doesn't work with records)
+        // Manual validation for GraphQL input (Bean Validation doesn't work with records)
         String validationError = validateCreateProductInput(input);
         if (validationError != null) {
             return ProductResponse.error(validationError);
@@ -78,7 +78,7 @@ public class ProductMutationResolver {
             return ProductResponse.error("User ID is required");
         }
         
-        // FIX V-010: Manual validation for GraphQL input
+        // Manual validation for GraphQL input
         String validationError = validateUpdateProductInput(input);
         if (validationError != null) {
             return ProductResponse.error(validationError);
@@ -170,7 +170,7 @@ public class ProductMutationResolver {
     }
     
     /**
-     * FIX V-010: Manual validation for CreateProductInput
+     * Manual validation for CreateProductInput
      * Bean Validation doesn't work with GraphQL records, so we validate manually
      */
     private String validateCreateProductInput(CreateProductInput input) {
@@ -236,7 +236,7 @@ public class ProductMutationResolver {
     }
     
     /**
-     * FIX V-010: Manual validation for UpdateProductInput
+     * Manual validation for UpdateProductInput
      */
     private String validateUpdateProductInput(UpdateProductInput input) {
         // Validate name if provided

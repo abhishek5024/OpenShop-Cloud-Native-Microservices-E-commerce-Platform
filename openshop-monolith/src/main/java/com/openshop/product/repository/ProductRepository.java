@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Repository for Product entity
- * FIX R-008: Added pagination support
+ * Added pagination support
  */
 @Repository
 public interface ProductRepository extends JpaRepository<Product, UUID> {
@@ -20,7 +20,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     
     /**
      * Find products by seller ID with pagination support
-     * FIX R-008: Added for pagination
+     * Added for pagination
      */
     Page<Product> findBySellerId(Long sellerId, Pageable pageable);
 }
