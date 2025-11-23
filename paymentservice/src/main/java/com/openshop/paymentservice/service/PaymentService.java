@@ -1,5 +1,8 @@
 package com.openshop.paymentservice.service;
 
+import com.openshop.paymentservice.dto.PaymentRequest;
+import com.openshop.paymentservice.dto.PaymentWebhookDTO;
+import com.openshop.paymentservice.event.PaymentCompletedEvent;
 import com.openshop.paymentservice.model.Payment;
 import com.openshop.paymentservice.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
@@ -9,10 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -21,10 +21,11 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final ProducerTemplate camelProducerTemplate;
+    private final EventPublisher eventPublisher;
 
     // 1️⃣ Start payment with idempotency support
     @Transactional
-    public Payment initiatePayment(Payment paymentRequest, String idempotencyKey) {
+    public Payment initiatePayment(PaymentRequest paymentRequest, String idempotencyKey) {
         
         // Check if payment with this idempotency key already exists
         Optional<Payment> existing = paymentRepository.findByIdempotencyKey(idempotencyKey);
@@ -42,6 +43,8 @@ public class PaymentService {
                 .idempotencyKey(idempotencyKey)
                 .timestamp(LocalDateTime.now())
                 .build();
+
+        //  Logic For Payment Gateway Integration would go here (omitted for brevity)
 
         log.info("Initiating new payment for order: {} with idempotency key: {}", paymentRequest.getOrderId(), idempotencyKey);
         return paymentRepository.save(payment);
@@ -125,5 +128,33 @@ public class PaymentService {
     public Optional<Payment> getPaymentStatus(UUID orderId) {
         log.debug("Fetching payment status for orderId: {}", orderId);
         return paymentRepository.findByOrderId(orderId);
+    }
+
+    public void processPaymentWebhook(PaymentWebhookDTO webhookDTO) {
+
+        if(Objects.equals(webhookDTO.getStatus(), "FAILED")){
+            log.info("Processing failed payment webhook for orderId: {}", webhookDTO.getOrderId());
+
+            PaymentCompletedEvent paymentCompletedEvent = PaymentCompletedEvent.builder()
+                    .orderId(webhookDTO.getOrderId())
+                    .status("FAILED")
+                    .transactionId(webhookDTO.getTransactionId())
+                    .build();
+
+            eventPublisher.publish("payment.order.response", paymentCompletedEvent);
+
+        } else if (Objects.equals(webhookDTO.getStatus(), "SUCCESS")){
+            PaymentCompletedEvent paymentCompletedEvent = PaymentCompletedEvent.builder()
+                    .orderId(webhookDTO.getOrderId())
+                    .status("SUCCESS")
+                    .transactionId(webhookDTO.getTransactionId())
+                    .build();
+
+            eventPublisher.publish("payment.order.response", paymentCompletedEvent);
+
+            log.info("Processing successful payment webhook for orderId: {}", webhookDTO.getOrderId());
+
+        }
+
     }
 }

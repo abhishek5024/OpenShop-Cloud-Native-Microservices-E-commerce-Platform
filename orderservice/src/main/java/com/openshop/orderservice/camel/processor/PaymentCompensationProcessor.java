@@ -2,6 +2,7 @@ package com.openshop.orderservice.camel.processor;
 
 import com.openshop.orderservice.exception.SagaCompensationException;
 import com.openshop.orderservice.model.Order;
+import com.openshop.orderservice.model.OrderStatus;
 import com.openshop.orderservice.model.SagaExecution;
 import com.openshop.orderservice.model.SagaStep;
 import com.openshop.orderservice.repository.OrderRepository;
@@ -69,14 +70,14 @@ public class PaymentCompensationProcessor implements Processor {
                 "CRITICAL: Payment refund failed - manual intervention required: " + e.getMessage());
             
             // Update order status to indicate compensation failure
-            order.setStatus("FAILED_PAYMENT_COMPENSATION");
+            order.setStatus(OrderStatus.PAYMENT_FAILED);
             orderRepository.save(order);
             
             throw new SagaCompensationException("Payment compensation failed for order: " + orderId, e);
         }
         
         // Update order status
-        order.setStatus("FAILED_PAYMENT");
+        order.setStatus(OrderStatus.PAYMENT_FAILED);
         orderRepository.save(order);
     }
     

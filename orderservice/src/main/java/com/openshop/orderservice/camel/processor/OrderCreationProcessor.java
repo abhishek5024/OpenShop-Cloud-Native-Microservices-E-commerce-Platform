@@ -1,6 +1,7 @@
 package com.openshop.orderservice.camel.processor;
 
 import com.openshop.orderservice.model.Order;
+import com.openshop.orderservice.model.OrderStatus;
 import com.openshop.orderservice.model.SagaExecution;
 import com.openshop.orderservice.model.SagaStep;
 import com.openshop.orderservice.repository.OrderRepository;
@@ -32,7 +33,7 @@ public class OrderCreationProcessor implements Processor {
         log.info("Creating order with status PENDING_PAYMENT for order: {}", order.getId());
         
         // Set order status and save
-        order.setStatus("PENDING_PAYMENT");
+        order.setStatus(OrderStatus.PAYMENT_PENDING);
         orderRepository.save(order);
         
         // Update saga execution

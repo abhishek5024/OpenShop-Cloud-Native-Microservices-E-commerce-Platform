@@ -19,5 +19,7 @@ public class Inventory {
     private UUID id;
 
     private UUID productId;
-    private int quantity;
+
+    @Builder.Default
+    private int quantity = 0;
 }

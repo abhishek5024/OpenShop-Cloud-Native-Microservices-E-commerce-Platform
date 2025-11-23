@@ -3,6 +3,8 @@ package com.openshop.inventoryservice.dto;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
+import java.util.UUID;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -10,7 +12,7 @@ import lombok.*;
 @Builder
 public class InventoryRequest {
     @NotNull
-    private String productId;
+    private UUID productId;
     @NotNull
     private Integer quantity;
 }

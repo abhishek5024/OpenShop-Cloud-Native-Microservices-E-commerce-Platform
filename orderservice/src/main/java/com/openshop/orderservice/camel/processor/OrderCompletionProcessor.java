@@ -1,6 +1,7 @@
 package com.openshop.orderservice.camel.processor;
 
 import com.openshop.orderservice.model.Order;
+import com.openshop.orderservice.model.OrderStatus;
 import com.openshop.orderservice.model.SagaExecution;
 import com.openshop.orderservice.model.SagaStep;
 import com.openshop.orderservice.repository.OrderRepository;
@@ -32,7 +33,7 @@ public class OrderCompletionProcessor implements Processor {
         log.info("Completing order: {}", order.getId());
         
         // Update order status to CONFIRMED
-        order.setStatus("CONFIRMED");
+        order.setStatus(OrderStatus.CREATED);
         order.setCreatedAt(LocalDateTime.now());
         orderRepository.save(order);
         

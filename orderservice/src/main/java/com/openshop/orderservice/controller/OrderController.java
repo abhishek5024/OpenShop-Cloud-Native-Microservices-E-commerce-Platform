@@ -1,7 +1,9 @@
 package com.openshop.orderservice.controller;
 
+import com.openshop.orderservice.client.CartClient;
 import com.openshop.orderservice.dto.CartDTO;
 import com.openshop.orderservice.model.Order;
+import com.openshop.orderservice.model.OrderStatus;
 import com.openshop.orderservice.model.SagaExecution;
 import com.openshop.orderservice.repository.OrderRepository;
 import com.openshop.orderservice.repository.SagaExecutionRepository;
@@ -30,19 +32,29 @@ public class OrderController {
     private final OrderRepository orderRepository;
     private final SagaExecutionRepository sagaExecutionRepository;
 
-    @PostMapping("/placeCart")
-    public ResponseEntity<Order> placeCartOrder(@RequestBody CartDTO cart) {
-        Order order = orderService.placeCartOrder(cart);
+
+
+
+    @PostMapping
+    public ResponseEntity<Object> createOrder(@RequestHeader("X-User-Id") Long userId,
+                                              @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey)  {
+
+        log.info("Checkout initiated for userId: {}", userId);
+        Order order = orderService.createOrder(userId,idempotencyKey);
+        if(order == null) {
+            log.warn("Order creation failed for userId: {}", userId);
+            return ResponseEntity.badRequest().body("Cart is empty. Cannot checkout.");
+        }
         return ResponseEntity.ok(order);
     }
 
-    @GetMapping
-    public ResponseEntity<List<Order>> getAllOrders() {
-        log.info("Fetching all orders");
-        List<Order> orders = orderService.getAllOrders();
-        log.debug("Retrieved {} orders", orders.size());
-        return ResponseEntity.ok(orders);
-    }
+//    @GetMapping
+//    public ResponseEntity<List<Order>> getAllOrders() {
+//        log.info("Fetching all orders");
+//        List<Order> orders = orderService.getAllOrders();
+//        log.debug("Retrieved {} orders", orders.size());
+//        return ResponseEntity.ok(orders);
+//    }
 
     @GetMapping("/user")
     public ResponseEntity<List<Order>> getOrdersByUserId(
@@ -111,7 +123,7 @@ public class OrderController {
             sagaExecutionRepository.save(saga);
             
             // Update order status
-            order.setStatus("CANCELLED_PAYMENT_FAILED");
+            order.setStatus(OrderStatus.PAYMENT_FAILED);
             orderRepository.save(order);
             
             log.info("External compensation completed successfully for order: {}", orderId);

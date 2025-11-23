@@ -26,7 +26,7 @@ public class CartService {
     @Transactional
     public Cart addItem(Long userId, CartItem item) {
         // Fetch product details from productservice before adding to cart
-        ProductResponse product = productClient.getProductById(item.getProductId(), userId.toString(), "cart-service");
+        ProductResponse product = productClient.getProductById(item.getProductId(), userId, "cart-service");
         
         if (product == null || product.getStatus() == null || !product.getStatus().equals("ACTIVE")) {
             throw new IllegalArgumentException("Product not available or does not exist");

@@ -170,7 +170,7 @@ public class JwtUtil {
         logger.debug("Creating token with subject: {}", subject);
         return Jwts.builder().claims().add(claims).subject(subject)
                 .issuedAt(new Date(System.currentTimeMillis()))
-                .expiration(new Date(System.currentTimeMillis()* TOKEN_VALIDITY))
+                .expiration(new Date(System.currentTimeMillis() + TOKEN_VALIDITY))
                 .and().signWith(getSigningKey())
                 .compact();
     }

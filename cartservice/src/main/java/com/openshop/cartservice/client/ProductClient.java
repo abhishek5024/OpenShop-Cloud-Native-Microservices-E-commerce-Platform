@@ -14,7 +14,7 @@ public interface ProductClient {
     @GetMapping("/api/products/{id}")
     ProductResponse getProductById(
             @PathVariable("id") UUID id,
-            @RequestHeader("X-User-Id") String userId,
+            @RequestHeader("X-User-Id") Long userId,
             @RequestHeader("X-Service-Name") String serviceName
     );
 }

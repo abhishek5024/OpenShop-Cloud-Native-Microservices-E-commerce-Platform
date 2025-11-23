@@ -1,90 +1,22 @@
 package com.openshop.inventoryservice.client;
 
-import com.openshop.inventoryservice.dto.ProductDTO;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
+import com.openshop.inventoryservice.dto.ProductResponse;
+import org.springframework.cloud.openfeign.FeignClient;
 
-import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 
-@Component
-@RequiredArgsConstructor
-@Slf4j
-public class ProductClient {
 
-    private final RestTemplate restTemplate;
+import java.util.UUID;
 
-    @Value("${product.service.url:http://product-service:8082}")
-    private String productServiceUrl;
+@FeignClient(name = "product-service", url = "${product.service.url:http://product-service:8082}")
+public interface ProductClient {
 
-    /**
-     * Check if a product exists by calling the product service
-     */
-    public boolean productExists(String productId) {
-        try {
-            String url = productServiceUrl + "/api/products/" + productId;
-            log.info("Checking if product exists: {}", productId);
-            
-            HttpHeaders headers = new HttpHeaders();
-            HttpEntity<Void> request = new HttpEntity<>(headers);
-            
-            ResponseEntity<Object> response = restTemplate.exchange(
-                url, 
-                HttpMethod.GET, 
-                request, 
-                Object.class
-            );
-            
-            return response.getStatusCode().is2xxSuccessful();
-        } catch (Exception e) {
-            log.error("Error checking product existence for productId: {}", productId, e);
-            return false;
-        }
-    }
-
-    /**
-     * Get product details including seller ID
-     */
-    public ProductDTO getProductDetails(String productId) {
-        try {
-            String url = productServiceUrl + "/api/products/" + productId;
-            log.info("Fetching product details for productId: {}", productId);
-            
-            HttpHeaders headers = new HttpHeaders();
-            HttpEntity<Void> request = new HttpEntity<>(headers);
-            
-            ResponseEntity<Map> response = restTemplate.exchange(
-                url, 
-                HttpMethod.GET, 
-                request, 
-                Map.class
-            );
-            
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map<String, Object> body = response.getBody();
-                ProductDTO product = new ProductDTO();
-                product.setProductId(productId);
-                
-                // Handle sellerId as either Integer or Long
-                Object sellerIdObj = body.get("sellerId");
-                if (sellerIdObj instanceof Integer integer) {
-                    product.setSellerId(integer.longValue());
-                } else if (sellerIdObj instanceof Long l) {
-                    product.setSellerId(l);
-                }
-
-                return product;
-            }
-            return null;
-        } catch (Exception e) {
-            log.error("Error fetching product details for productId: {}", productId, e);
-            return null;
-        }
-    }
+    @GetMapping("/api/products/{id}")
+    ProductResponse getProductById(
+            @PathVariable("id") UUID id,
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader("X-Service-Name") String serviceName
+    );
 }

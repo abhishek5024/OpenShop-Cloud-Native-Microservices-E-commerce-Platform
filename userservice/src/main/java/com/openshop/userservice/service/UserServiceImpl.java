@@ -206,4 +206,27 @@ public class UserServiceImpl implements UserService {
             throw e;
         }
     }
+
+    /**
+     * Checks if a user with the given email already exists.
+     *
+     * @param email The email to check for existence.
+     * @return True if the email exists, false otherwise.
+     */
+    @Override
+    public boolean existsByEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            throw new IllegalArgumentException("Email cannot be null or empty");
+        }
+
+        try {
+            logger.debug("Checking if email exists: {}", email);
+            return userRepository.existsByEmail(email);
+        } catch (Exception e) {
+            logger.error("Error checking if email exists: {}", email, e);
+            throw new RuntimeException("Failed to check email existence: " + e.getMessage(), e);
+        }
+    }
+
+
 }

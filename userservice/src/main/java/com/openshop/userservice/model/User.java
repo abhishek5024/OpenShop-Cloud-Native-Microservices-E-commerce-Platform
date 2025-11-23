@@ -2,13 +2,11 @@ package com.openshop.userservice.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
-import jdk.jfr.Timestamp;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
-import java.util.Date;
 
 
 @Entity
@@ -49,6 +47,6 @@ public class User {
     @Temporal(TemporalType.TIMESTAMP)
     private LocalDateTime updatedAt;
 
-
+    @Builder.Default
     private boolean isActive = true;
 }

@@ -1,8 +1,8 @@
 package com.openshop.inventoryservice.service;
 
 import com.openshop.inventoryservice.client.ProductClient;
-import com.openshop.inventoryservice.dto.ProductDTO;
 import com.openshop.inventoryservice.dto.InventoryRequest;
+import com.openshop.inventoryservice.dto.ProductResponse;
 import com.openshop.inventoryservice.model.Inventory;
 import com.openshop.inventoryservice.repository.InventoryRepository;
 import jakarta.transaction.Transactional;
@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,23 +22,23 @@ public class InventoryService {
     private final InventoryRepository inventoryRepository;
     private final ProductClient productClient;
 
-    public Optional<Inventory> getByProductId(String productId) {
+    public Optional<Inventory> getByProductId(UUID productId) {
         log.debug("Retrieving inventory for productId: {}", productId);
-        return inventoryRepository.findByProductId(UUID.fromString(productId));
+        return inventoryRepository.findByProductId(productId);
     }
 
-    public Inventory createInventory(InventoryRequest req, boolean skipProductValidation) {
+    public Inventory createInventory(InventoryRequest req, boolean skipProductValidation,Long userId) {
         log.info("Creating inventory - productId: {}, quantity: {}, skipValidation: {}", 
                 req.getProductId(), req.getQuantity(), skipProductValidation);
         
         // Only validate product exists if not called from product-service
-        if (!skipProductValidation && !productClient.productExists(req.getProductId())) {
+        if (!skipProductValidation && !Objects.equals(productClient.getProductById(req.getProductId(), userId, "inventory-service").getStatus(), "ACTIVE")) {
             log.warn("Product validation failed - productId: {} does not exist", req.getProductId());
             throw new IllegalArgumentException("Cannot create inventory: Product does not exist with id " + req.getProductId());
         }
         
         Inventory inventory = Inventory.builder()
-                .productId(UUID.fromString(req.getProductId()))
+                .productId(req.getProductId())
                 .quantity(req.getQuantity())
                 .build();
         Inventory saved = inventoryRepository.save(inventory);
@@ -49,12 +50,12 @@ public class InventoryService {
 
     @Transactional
     public Inventory addStock(InventoryRequest req, Long userId, String role) {
-        UUID pid = UUID.fromString(req.getProductId());
+        UUID pid = req.getProductId();
         log.info("Adding stock - productId: {}, quantity: {}, userId: {}, role: {}", 
                 req.getProductId(), req.getQuantity(), userId, role);
         
         // Get product details including seller ID
-        ProductDTO product = productClient.getProductDetails(req.getProductId());
+        ProductResponse product = productClient.getProductById(req.getProductId(),userId,"inventory-service");
         if (product == null) {
             log.warn("Cannot add stock - product not found: {}", req.getProductId());
             throw new IllegalArgumentException("Cannot add stock: Product does not exist with id " + req.getProductId());
@@ -83,7 +84,7 @@ public class InventoryService {
 
     @Transactional
     public Inventory reduceStock(InventoryRequest req) {
-        UUID pid = UUID.fromString(req.getProductId());
+        UUID pid = req.getProductId();
         log.info("Reducing stock - productId: {}, quantity: {}", req.getProductId(), req.getQuantity());
         
         Inventory inv = inventoryRepository.findByProductId(pid)
@@ -92,14 +93,14 @@ public class InventoryService {
                     return new RuntimeException("Product not found in inventory");
                 });
         
-        if (inv.getQuantity() < req.getQuantity()) {
+        if (inv.getQuantity() < Math.abs(req.getQuantity())) {
             log.warn("Insufficient stock - productId: {}, available: {}, requested: {}", 
                     req.getProductId(), inv.getQuantity(), req.getQuantity());
             throw new RuntimeException("Insufficient stock");
         }
         
         int previousQuantity = inv.getQuantity();
-        inv.setQuantity(inv.getQuantity() - req.getQuantity());
+        inv.setQuantity(inv.getQuantity() - Math.abs(req.getQuantity()));
         Inventory saved = inventoryRepository.save(inv);
         log.info("Stock reduced successfully - productId: {}, previousQuantity: {}, reducedQuantity: {}, newQuantity: {}", 
                 req.getProductId(), previousQuantity, req.getQuantity(), saved.getQuantity());

@@ -29,7 +29,7 @@ public class ProductService{
 
         try {
             log.info("Creating inventory record for product: {}", saved.getId());
-            inventoryClient.createInventory(
+            inventoryClient.updateInventory(
                     new InventoryClient.InventoryRequest(saved.getId(), 0),
                     "product-service");
             log.info("Inventory record created successfully for product: {}", saved.getId());

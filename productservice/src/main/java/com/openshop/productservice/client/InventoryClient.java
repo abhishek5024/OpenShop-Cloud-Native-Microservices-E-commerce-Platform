@@ -10,8 +10,8 @@ import java.util.UUID;
 @FeignClient(name = "inventory-service", url = "${inventory.service.url:http://inventory-service:8086}")
 public interface InventoryClient {
 
-    @PostMapping("/api/inventory/create")
-    void createInventory(
+    @PostMapping("/api/inventory")
+    void updateInventory(
             @RequestBody InventoryRequest request,
             @RequestHeader("X-Service-Name") String serviceName);
 

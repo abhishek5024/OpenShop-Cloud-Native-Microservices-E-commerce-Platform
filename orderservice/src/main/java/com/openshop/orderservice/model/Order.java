@@ -24,8 +24,11 @@ public class Order {
     private Long userId;
     private double totalPrice;
 
-    private String status; // PLACED, FAILED, OUT_OF_STOCK, CONFIRMED, etc.
+    private OrderStatus status; // PLACED, FAILED, OUT_OF_STOCK, CONFIRMED, etc.
     private LocalDateTime createdAt;
+
+    @Column(unique = true)
+    private String idempotencyKey;
 
     // Helps to group all product orders from one cart checkout together
     private String checkoutBatchId;

@@ -1,8 +1,12 @@
 package com.openshop.orderservice.service;
 
+import com.openshop.orderservice.client.CartClient;
+import com.openshop.orderservice.client.PaymentClient;
 import com.openshop.orderservice.dto.CartDTO;
+import com.openshop.orderservice.dto.PaymentRequest;
 import com.openshop.orderservice.model.Order;
 import com.openshop.orderservice.model.OrderItem;
+import com.openshop.orderservice.model.OrderStatus;
 import com.openshop.orderservice.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,9 +32,56 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ProducerTemplate camelProducerTemplate;
     private final RestTemplate restTemplate;
+    private final EventPublisher eventPublisher;
+
     
     @org.springframework.beans.factory.annotation.Value("${cart.service.url:http://cart-service:8085}")
     private String cartServiceUrl;
+
+    private final CartClient cartClient;
+    private final PaymentClient paymentClient;
+
+    public Order createOrder(Long userId,String idempotencyKey) {
+        CartDTO cartDTO = cartClient.getCart(userId);
+
+        if (cartDTO.getItems() == null || cartDTO.getItems().isEmpty()) {
+            log.warn("Checkout failed for userId: {} - Cart is empty", userId);
+            return null;
+        }
+
+        List<OrderItem> orderItems = cartDTO.getItems().stream()
+                .map(item -> OrderItem.builder()
+                        .productId(UUID.fromString(item.getProductId()))
+                        .quantity(item.getQuantity())
+                        .price(item.getPrice())
+                        .build())
+                .collect(Collectors.toList());
+
+        double totalPrice = orderItems.stream().mapToDouble(i -> i.getPrice() * i.getQuantity()).sum();
+
+        Order order = Order.builder()
+                .userId(cartDTO.getUserId())
+                .totalPrice(totalPrice)
+                .status(OrderStatus.CREATED)
+                .createdAt(LocalDateTime.now())
+                .items(orderItems)
+                .idempotencyKey(idempotencyKey)
+                .build();
+
+        // Save order first to generate ID
+        orderRepository.save(order);
+
+        PaymentRequest paymentRequest = PaymentRequest.builder()
+                .orderId(order.getId())
+                .userId(order.getUserId())
+                .status(OrderStatus.CREATED.name())
+                .amount(totalPrice)
+                .build();
+
+        paymentClient.initiatePayment(idempotencyKey,paymentRequest);
+
+        return order;
+    }
 
     public Order placeCartOrder(CartDTO cart) {
         log.info("Placing order for user: {} with {} items", cart.getUserId(), cart.getItems().size());
@@ -49,7 +100,7 @@ public class OrderService {
         Order order = Order.builder()
             .userId(cart.getUserId())
             .totalPrice(totalPrice)
-            .status("CREATED")
+            .status(OrderStatus.CREATED)
             .createdAt(LocalDateTime.now())
             .items(orderItems)
             .build();
@@ -91,7 +142,7 @@ public class OrderService {
             
             // If status wasn't set by saga, mark as failed
             if ("CREATED".equals(failedOrder.getStatus())) {
-                failedOrder.setStatus("FAILED");
+                failedOrder.setStatus(OrderStatus.PAYMENT_FAILED);
                 orderRepository.save(failedOrder);
             }
             

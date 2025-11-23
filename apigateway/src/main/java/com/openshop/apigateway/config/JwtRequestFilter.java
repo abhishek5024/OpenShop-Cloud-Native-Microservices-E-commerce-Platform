@@ -101,7 +101,7 @@ public class JwtRequestFilter extends AbstractGatewayFilterFactory<JwtRequestFil
 
             } catch (JwtException e) {
                 log.error("❌ JWT VALIDATION FAILED | Path: {} {} | Error: {} | Token: {}", 
-                    method, path, e.getMessage(), token.substring(0, Math.min(20, token.length())) + "...");
+                    method, path, e.getMessage(), token);
                 exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
                 return exchange.getResponse().setComplete();
             }

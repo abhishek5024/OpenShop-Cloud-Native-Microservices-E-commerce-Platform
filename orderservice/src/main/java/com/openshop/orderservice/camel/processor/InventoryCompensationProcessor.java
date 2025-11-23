@@ -1,10 +1,7 @@
 package com.openshop.orderservice.camel.processor;
 
 import com.openshop.orderservice.dto.InventoryRequest;
-import com.openshop.orderservice.model.Order;
-import com.openshop.orderservice.model.OrderItem;
-import com.openshop.orderservice.model.SagaExecution;
-import com.openshop.orderservice.model.SagaStep;
+import com.openshop.orderservice.model.*;
 import com.openshop.orderservice.repository.OrderRepository;
 import com.openshop.orderservice.repository.SagaExecutionRepository;
 
@@ -113,7 +110,7 @@ public class InventoryCompensationProcessor implements Processor {
             log.error(errorMsg);
             
             // Update order status to indicate partial compensation
-            order.setStatus("FAILED_INVENTORY_COMPENSATION_PARTIAL");
+            order.setStatus(OrderStatus.PAYMENT_FAILED);
             orderRepository.save(order);
         } else {
             updateSagaStep(saga, "INVENTORY_COMPENSATION_COMPLETED", 
@@ -121,7 +118,7 @@ public class InventoryCompensationProcessor implements Processor {
             log.info("Inventory compensation completed successfully for order: {}", order.getId());
             
             // Update order status
-            order.setStatus("FAILED_INVENTORY");
+            order.setStatus(OrderStatus.PAYMENT_FAILED);
             orderRepository.save(order);
         }
     }
