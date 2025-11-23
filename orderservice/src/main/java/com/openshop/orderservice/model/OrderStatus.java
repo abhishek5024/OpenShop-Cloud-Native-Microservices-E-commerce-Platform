@@ -1,16 +1,14 @@
 package com.openshop.orderservice.model;
 
 public enum OrderStatus {
+    PENDING,
     CREATED,
-    STOCK_RESERVED,
-    STOCK_FAILED,
-    PAYMENT_PENDING,
-    PAID,
-    PAYMENT_FAILED,
-    SHIPPING_PENDING,
-    SHIPPED,
-    SHIPPING_FAILED,
+    PAYMENT_COMPLETED,
+    INVENTORY_RESERVED,
+    CONFIRMED,
+    FAILED,
+    OUT_OF_STOCK,
     CANCELLED,
-    COMPLETED
+    REFUNDED,
+    REFUND_FAILED
 }
-

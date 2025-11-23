@@ -1,13 +1,15 @@
 package com.openshop.paymentservice.service;
 
+
 import com.openshop.paymentservice.dto.PaymentRequest;
 import com.openshop.paymentservice.dto.PaymentWebhookDTO;
-import com.openshop.paymentservice.event.PaymentCompletedEvent;
 import com.openshop.paymentservice.model.Payment;
 import com.openshop.paymentservice.repository.PaymentRepository;
+import com.openshop.events.payment.PaymentResponseEvent;
+import com.openshop.events.constants.KafkaTopics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.camel.ProducerTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +22,7 @@ import java.util.*;
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
-    private final ProducerTemplate camelProducerTemplate;
-    private final EventPublisher eventPublisher;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     // 1️⃣ Start payment with idempotency support
     @Transactional
@@ -50,111 +51,110 @@ public class PaymentService {
         return paymentRepository.save(payment);
     }
 
-    // 2️⃣ Confirm payment (success)
-    public Payment confirmPayment(UUID orderId) {
-        log.info("Confirming payment for orderId: {}", orderId);
-        Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() -> {
-                    log.error("Payment not found for orderId: {}", orderId);
-                    return new RuntimeException("No payment found");
-                });
 
-        payment.setStatus("SUCCESS");
-        payment.setTimestamp(LocalDateTime.now());
-        Payment saved = paymentRepository.save(payment);
-        log.info("Payment confirmed - orderId: {}, transactionId: {}", orderId, saved.getTransactionId());
-        return saved;
-    }
-
-    // 3️⃣ Mark payment as failed and trigger compensation via Camel
-    public Payment failPayment(UUID orderId) {
-        Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() -> new RuntimeException("No payment found"));
-
-        payment.setStatus("FAILED");
-        payment.setTimestamp(LocalDateTime.now());
-        Payment savedPayment = paymentRepository.save(payment);
-        
-        // Trigger compensation in Order Service via Camel
-        log.warn("Payment failed for order: {}. Triggering compensation saga via Camel.", orderId);
-        triggerCompensation(orderId, payment.getUserId());
-        
-        return savedPayment;
-    }
-    
-    /**
-     * Trigger compensation saga in Order Service using Apache Camel
-     * This uses Camel's resilient routing with retry logic and error handling
-     */
-    private void triggerCompensation(UUID orderId, Long userId) {
-        Map<String, Object> headers = new HashMap<>();
-        headers.put("orderId", orderId);
-        headers.put("userId", userId);
-        
-        try {
-            log.info("Sending compensation trigger to Camel route for order: {}", orderId);
-            
-            // Send async via Camel (non-blocking)
-            // Camel route handles retry, error handling, and DLQ
-            camelProducerTemplate.sendBodyAndHeaders(
-                "direct:triggerCompensation",
-                null,
-                headers
-            );
-            
-            log.info("Compensation trigger sent successfully to Camel for order: {}", orderId);
-        } catch (Exception e) {
-            log.error("ERROR: Failed to send compensation trigger to Camel for order: {}", orderId, e);
-            // Camel route will handle retries and DLQ
-        }
-    }
-
-    // 4️⃣ Compensation → refund
-    public Payment cancelPayment(UUID orderId) {
-        log.info("Cancelling payment for orderId: {}", orderId);
-        Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() -> {
-                    log.error("Payment not found for cancellation - orderId: {}", orderId);
-                    return new RuntimeException("No payment found");
-                });
-
-        payment.setStatus("REFUNDED");
-        payment.setTimestamp(LocalDateTime.now());
-        Payment saved = paymentRepository.save(payment);
-        log.info("Payment refunded successfully - orderId: {}, transactionId: {}", orderId, saved.getTransactionId());
-        return saved;
-    }
 
     public Optional<Payment> getPaymentStatus(UUID orderId) {
         log.debug("Fetching payment status for orderId: {}", orderId);
         return paymentRepository.findByOrderId(orderId);
     }
 
-    public void processPaymentWebhook(PaymentWebhookDTO webhookDTO) {
+    /**
+     * Process payment from Kafka event
+     */
+    public boolean processPayment(UUID orderId, Long userId, Double amount) {
+        log.info("Processing payment for orderId: {}, amount: {}", orderId, amount);
 
+        // Simulate payment processing (integrate with actual payment gateway)
+        // For now, assume payment succeeds
+        Payment payment = Payment.builder()
+                .orderId(orderId)
+                .userId(userId)
+                .amount(amount)
+                .transactionId("txn-" + orderId)
+                .status("SUCCESS")
+                .timestamp(LocalDateTime.now())
+                .build();
+
+        paymentRepository.save(payment);
+        log.info("Payment processed successfully for orderId: {}", orderId);
+        return true; // Return false to simulate payment failure
+    }
+
+    public void processPaymentWebhook(PaymentWebhookDTO webhookDTO) {
         if(Objects.equals(webhookDTO.getStatus(), "FAILED")){
             log.info("Processing failed payment webhook for orderId: {}", webhookDTO.getOrderId());
 
-            PaymentCompletedEvent paymentCompletedEvent = PaymentCompletedEvent.builder()
+            PaymentResponseEvent paymentResponseEvent = PaymentResponseEvent.builder()
                     .orderId(webhookDTO.getOrderId())
-                    .status("FAILED")
+                    .userId(null) // Webhook doesn't have userId, use placeholder
                     .transactionId(webhookDTO.getTransactionId())
+                    .status("FAILED")
+                    .amount(webhookDTO.getAmount())
+                    .paymentMethod(webhookDTO.getPaymentMethod())
+                    .failureReason("Payment gateway reported failure")
+                    .correlationId(String.valueOf(webhookDTO.getOrderId()))
+                    .timestamp(System.currentTimeMillis())
                     .build();
 
-            eventPublisher.publish("payment.order.response", paymentCompletedEvent);
+
+            if(paymentRepository.findByOrderId(webhookDTO.getOrderId()).isPresent()){
+                log.info("Updating payment status to FAILED for orderId: {}", webhookDTO.getOrderId());
+                Payment payment = paymentRepository.findByOrderId(webhookDTO.getOrderId()).get();
+                payment.setStatus("FAILED");
+                paymentRepository.save(payment);
+            }
+
+            
+
+            kafkaTemplate.send(KafkaTopics.PAYMENT_ORDER_RESPONSE, String.valueOf(webhookDTO.getOrderId()), paymentResponseEvent);
 
         } else if (Objects.equals(webhookDTO.getStatus(), "SUCCESS")){
-            PaymentCompletedEvent paymentCompletedEvent = PaymentCompletedEvent.builder()
+            log.info("Processing successful payment webhook for orderId: {}", webhookDTO.getOrderId());
+            
+            PaymentResponseEvent paymentResponseEvent = PaymentResponseEvent.builder()
                     .orderId(webhookDTO.getOrderId())
-                    .status("SUCCESS")
+                    .userId(null) // Webhook doesn't have userId, use placeholder
                     .transactionId(webhookDTO.getTransactionId())
+                    .status("SUCCESS")
+                    .amount(webhookDTO.getAmount())
+                    .paymentMethod(webhookDTO.getPaymentMethod())
+                    .failureReason(null)
+                    .correlationId(String.valueOf(webhookDTO.getOrderId()))
+                    .timestamp(System.currentTimeMillis())
                     .build();
 
-            eventPublisher.publish("payment.order.response", paymentCompletedEvent);
+            if(paymentRepository.findByOrderId(webhookDTO.getOrderId()).isPresent()){
+                log.info("Updating payment status to SUCCESS for orderId: {}", webhookDTO.getOrderId());
+                Payment payment = paymentRepository.findByOrderId(webhookDTO.getOrderId()).get();
+                payment.setStatus("SUCCESS");
+                paymentRepository.save(payment);
+            }
 
-            log.info("Processing successful payment webhook for orderId: {}", webhookDTO.getOrderId());
-
+            kafkaTemplate.send(KafkaTopics.PAYMENT_ORDER_RESPONSE, String.valueOf(webhookDTO.getOrderId()), paymentResponseEvent);
         }
+    }
 
+    public boolean refundPayment(UUID orderId, Long userId, Double amount) {
+        log.info("Refunding payment for orderId: {}, amount: {}", orderId, amount);
+
+        Optional<Payment> paymentOptional = paymentRepository.findByOrderId(orderId);
+        
+        if (paymentOptional.isPresent()) {
+            Payment payment = paymentOptional.get();
+            
+            // Check if payment exists and was previously successful
+            if ("SUCCESS".equals(payment.getStatus())) {
+                payment.setStatus("REFUNDED");
+                paymentRepository.save(payment);
+                log.info("Payment refunded successfully for orderId: {}", orderId);
+                return true;
+            } else {
+                log.warn("Cannot refund payment for orderId: {}. Current status: {}", orderId, payment.getStatus());
+                return false;
+            }
+        } else {
+            log.error("Payment not found for orderId: {}", orderId);
+            return false;
+        }
     }
 }

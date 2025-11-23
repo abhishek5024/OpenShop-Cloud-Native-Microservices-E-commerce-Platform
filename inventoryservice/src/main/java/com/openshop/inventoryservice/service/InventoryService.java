@@ -106,4 +106,52 @@ public class InventoryService {
                 req.getProductId(), previousQuantity, req.getQuantity(), saved.getQuantity());
         return saved;
     }
+
+    /**
+     * Reduce inventory for Kafka event - returns boolean for success/failure
+     */
+    @Transactional
+    public boolean reduceInventory(UUID productId, Integer quantity) {
+        log.info("Reducing inventory via Kafka - productId: {}, quantity: {}", productId, quantity);
+        
+        try {
+            Inventory inv = inventoryRepository.findByProductId(productId)
+                    .orElseThrow(() -> new RuntimeException("Product not found in inventory"));
+            
+            if (inv.getQuantity() < quantity) {
+                log.warn("Insufficient inventory - productId: {}, available: {}, requested: {}", 
+                        productId, inv.getQuantity(), quantity);
+                return false;
+            }
+            
+            inv.setQuantity(inv.getQuantity() - quantity);
+            inventoryRepository.save(inv);
+            log.info("Inventory reduced successfully - productId: {}, newQuantity: {}", productId, inv.getQuantity());
+            return true;
+        } catch (Exception e) {
+            log.error("Error reducing inventory for productId: {}", productId, e);
+            return false;
+        }
+    }
+
+    /**
+     * Increase inventory for compensation/restore
+     */
+    @Transactional
+    public void increaseInventory(String productId, Integer quantity) {
+        log.info("Increasing inventory via Kafka - productId: {}, quantity: {}", productId, quantity);
+        
+        try {
+            UUID pid = UUID.fromString(productId);
+            Inventory inv = inventoryRepository.findByProductId(pid)
+                    .orElseThrow(() -> new RuntimeException("Product not found in inventory"));
+            
+            inv.setQuantity(inv.getQuantity() + quantity);
+            inventoryRepository.save(inv);
+            log.info("Inventory increased successfully - productId: {}, newQuantity: {}", productId, inv.getQuantity());
+        } catch (Exception e) {
+            log.error("CRITICAL: Error increasing inventory for productId: {}", productId, e);
+            throw e;
+        }
+    }
 }

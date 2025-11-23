@@ -86,12 +86,14 @@ OpenShop implements a sophisticated microservices architecture with the followin
 | **API Gateway** | 8080 | - | Spring Cloud Gateway | Request routing, JWT validation, load balancing |
 | **User Service** | 8081 | 5432 | Spring Boot + PostgreSQL | User authentication, authorization, profile management |
 | **Product Service** | 8082 | 5433 | Spring Boot + GraphQL + PostgreSQL | Product catalog with GraphQL API |
-| **Order Service** | 8083 | 5434 | Spring Boot + Apache Camel + PostgreSQL | Order orchestration with Saga pattern |
-| **Payment Service** | 8084 | 5437 | Spring Boot + PostgreSQL | Payment processing with idempotency |
+| **Order Service** | 8083 | 5434 | Spring Boot + Kafka + PostgreSQL | Order orchestration with Saga pattern via Kafka |
+| **Payment Service** | 8084 | 5437 | Spring Boot + Kafka + PostgreSQL | Payment processing with idempotency |
 | **Cart Service** | 8085 | 5435 | Spring Boot + PostgreSQL | Shopping cart management |
-| **Inventory Service** | 8086 | 5436 | Spring Boot + PostgreSQL | Stock management and reservation |
+| **Inventory Service** | 8086 | 5436 | Spring Boot + Kafka + PostgreSQL | Stock management and reservation |
 | **Notification Service** | 8087 | 5438 | Spring Boot + PostgreSQL | Multi-channel notifications |
-| **Shipping Service** | 8088 | 5439 | Spring Boot + PostgreSQL | Shipment tracking |
+| **Shipping Service** | 8088 | 5439 | Spring Boot + Kafka + PostgreSQL | Shipment tracking |
+| **Kafka** | 9092 | - | Apache Kafka | Message broker for event-driven Saga pattern |
+| **Zookeeper** | 2181 | - | Apache Zookeeper | Kafka cluster coordination |
 
 ---
 
@@ -786,6 +788,125 @@ PUT    /api/shipping/{id}/status     - Update shipment status
 - `CREATED` - Shipment created
 - `IN_TRANSIT` - Package in transit
 - `DELIVERED` - Package delivered
+
+### Kafka Message Broker (Port 9092)
+
+**Purpose**: Event-driven communication for Saga pattern
+
+**Features**:
+- Asynchronous message passing between services
+- Event-driven Saga orchestration
+- Distributed transaction coordination
+- Fault tolerance and message replay
+- Topic-based publish-subscribe pattern
+
+**Components**:
+- **Kafka**: Message broker (Port 9092)
+- **Zookeeper**: Cluster coordination (Port 2181)
+
+**Kafka Topics**:
+
+| Topic Name | Producer | Consumer | Purpose |
+|------------|----------|----------|---------|
+| `order.payment.request` | Order Service | Payment Service | Request payment processing |
+| `payment.order.response` | Payment Service | Order Service | Payment result notification |
+| `order.inventory.reserve.request` | Order Service | Inventory Service | Request inventory reservation |
+| `inventory.order.reserve.response` | Inventory Service | Order Service | Inventory reservation result |
+| `order.shipping.request` | Order Service | Shipping Service | Request shipment creation |
+| `shipping.order.response` | Shipping Service | Order Service | Shipment status update |
+| `order.notification.request` | Order Service | Notification Service | Send order notifications |
+| `payment.gateway.webhook` | External | Payment Service | Payment gateway webhooks |
+| `payment.refund.request` | Order Service | Payment Service | Request payment refund |
+| `order.payment.refund.response` | Payment Service | Order Service | Refund status update |
+
+**Saga Flow with Kafka**:
+
+```
+Order Created
+    ↓
+Order Service → [order.inventory.reserve.request] → Inventory Service
+    ↓
+Inventory Service → [inventory.order.reserve.response] → Order Service
+    ↓ (if success)
+Order Service → [order.payment.request] → Payment Service
+    ↓
+Payment Service → [payment.order.response] → Order Service
+    ↓ (if success)
+Order Service → [order.shipping.request] → Shipping Service
+    ↓
+Shipping Service → [shipping.order.response] → Order Service
+    ↓ (if any failure)
+Compensation: Rollback all completed steps
+```
+
+**Managing Kafka**:
+
+```bash
+# Reset all Kafka topics
+./reset-kafka-topics.sh
+
+# List all topics
+docker exec kafka kafka-topics --list --bootstrap-server localhost:9092
+
+# Describe a specific topic
+docker exec kafka kafka-topics --describe --topic order.payment.request --bootstrap-server localhost:9092
+
+# View messages in a topic
+docker exec kafka kafka-console-consumer --topic order.payment.request --from-beginning --bootstrap-server localhost:9092
+
+# Produce test message
+docker exec -it kafka kafka-console-producer --topic order.payment.request --bootstrap-server localhost:9092
+
+# View Kafka logs
+docker logs kafka -f
+
+# Check consumer groups
+docker exec kafka kafka-consumer-groups --list --bootstrap-server localhost:9092
+
+# Describe consumer group
+docker exec kafka kafka-consumer-groups --describe --group order-service-group --bootstrap-server localhost:9092
+```
+
+**Configuration** (in service `application.yml`):
+
+```yaml
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: order-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+```
+
+**Common Events Module**:
+
+The `common-events` module contains shared event classes and Kafka topic constants used across services:
+
+```java
+// Topic constants
+public class KafkaTopics {
+    public static final String ORDER_PAYMENT_REQUEST = "order.payment.request";
+    public static final String PAYMENT_ORDER_RESPONSE = "payment.order.response";
+    public static final String ORDER_INVENTORY_RESERVE_REQUEST = "order.inventory.reserve.request";
+    // ... etc
+}
+
+// Event classes
+@Data
+public class PaymentRequestEvent {
+    private String orderId;
+    private Long userId;
+    private BigDecimal amount;
+    private String correlationId;
+}
+```
 
 ---
 
@@ -2072,6 +2193,82 @@ sudo systemctl restart docker  # Linux
 
 # Clean Docker cache
 docker system prune -a
+```
+
+#### Issue 8: Kafka Connection Failed
+
+**Error**: `Failed to connect to Kafka broker`
+
+**Solution**:
+```bash
+# Check if Kafka is running
+docker ps --filter "name=kafka"
+docker ps --filter "name=zookeeper"
+
+# Check Kafka logs
+docker logs kafka
+docker logs zookeeper
+
+# Verify Kafka is healthy
+docker exec kafka kafka-broker-api-versions --bootstrap-server localhost:9092
+
+# Test Kafka connectivity
+docker exec kafka kafka-topics --list --bootstrap-server localhost:9092
+
+# Restart Kafka and Zookeeper
+docker-compose restart zookeeper kafka
+
+# If issues persist, recreate containers
+docker-compose down
+docker-compose up -d zookeeper kafka
+```
+
+#### Issue 9: Kafka Consumer Not Receiving Messages
+
+**Error**: Consumer not processing messages from topics
+
+**Solution**:
+```bash
+# Check if topics exist
+docker exec kafka kafka-topics --list --bootstrap-server localhost:9092
+
+# Describe topic to see partitions and consumer groups
+docker exec kafka kafka-topics --describe --topic order.payment.request --bootstrap-server localhost:9092
+
+# Check consumer group status
+docker exec kafka kafka-consumer-groups --describe --group order-service-group --bootstrap-server localhost:9092
+
+# Reset consumer group offsets (if needed)
+docker exec kafka kafka-consumer-groups --group order-service-group --reset-offsets --to-earliest --all-topics --bootstrap-server localhost:9092 --execute
+
+# Manually consume messages to verify
+docker exec kafka kafka-console-consumer --topic order.payment.request --from-beginning --bootstrap-server localhost:9092
+
+# Check service Kafka configuration
+cat orderservice/src/main/resources/application-local.yml | grep -A 10 kafka
+```
+
+#### Issue 10: Messages Stuck in Kafka Topics
+
+**Error**: Messages published but not consumed
+
+**Solution**:
+```bash
+# Check consumer group lag
+docker exec kafka kafka-consumer-groups --describe --group order-service-group --bootstrap-server localhost:9092
+
+# View messages in topic
+docker exec kafka kafka-console-consumer --topic order.payment.request --from-beginning --max-messages 10 --bootstrap-server localhost:9092
+
+# Check if consumer service is running and healthy
+curl http://localhost:8084/actuator/health
+
+# Check service logs for Kafka errors
+docker logs payment-service | grep -i kafka
+
+# Reset topics and restart services
+./reset-kafka-topics.sh
+docker-compose restart order-service payment-service inventory-service shipping-service
 ```
 
 ### Debug Mode

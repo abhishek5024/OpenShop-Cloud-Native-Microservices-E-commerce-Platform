@@ -61,11 +61,22 @@ public class CartController {
     }
 
     @DeleteMapping("/items")
-    public ResponseEntity<Cart> clearCart(@RequestHeader("X-User-Id") Long userId) {
+    public ResponseEntity<CartDTO> clearCart(@RequestHeader("X-User-Id") Long userId) {
         log.info("Clearing cart for userId: {}", userId);
         cartService.clearCart(userId);
         Cart cart = cartService.getCartByUserId(userId);
+        CartDTO cartDTO = CartDTO.builder()
+                .userId(cart.getUserId())
+                .items(
+                        cart.getItems().stream()
+                                .map(item -> CartItemDTO.builder()
+                                        .productId(item.getProductId())
+                                        .price(item.getPrice())
+                                        .quantity(item.getQuantity())
+                                        .build())
+                                .toList()
+                ).build();
         log.info("Cart successfully cleared for userId: {}", userId);
-        return ResponseEntity.ok(cart);
+        return ResponseEntity.ok(cartDTO);
     }
 }

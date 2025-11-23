@@ -58,6 +58,7 @@ fi
 
 # List of services to build
 services=(
+    "common-events"
     "userservice"
     "productservice"
     "orderservice"

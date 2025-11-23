@@ -18,12 +18,13 @@ import java.util.UUID;
 public class Order {
 
     @Id
-        @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.AUTO)
     private UUID id;
 
     private Long userId;
     private double totalPrice;
 
+    @Enumerated(EnumType.STRING)
     private OrderStatus status; // PLACED, FAILED, OUT_OF_STOCK, CONFIRMED, etc.
     private LocalDateTime createdAt;
 
