@@ -2,6 +2,7 @@ package com.openshop.orderservice.service;
 
 import com.openshop.orderservice.client.CartClient;
 import com.openshop.orderservice.client.PaymentClient;
+import com.openshop.orderservice.client.PaymentClientFallback;
 import com.openshop.orderservice.dto.CartDTO;
 import com.openshop.orderservice.dto.CreateOrderRequest;
 import com.openshop.orderservice.dto.PaymentRequest;
@@ -9,15 +10,13 @@ import com.openshop.orderservice.model.Order;
 import com.openshop.orderservice.model.OrderItem;
 import com.openshop.orderservice.model.OrderStatus;
 import com.openshop.orderservice.repository.OrderRepository;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-
 import java.time.LocalDateTime;
-
 import java.util.List;
-
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -29,6 +28,7 @@ public class OrderService {
     private final OrderSagaService orderSagaService;
     private final CartClient cartClient;
     private final PaymentClient paymentClient;
+    private final PaymentClientFallback paymentClientFallback;
 
     public Order createOrder(Long userId, String idempotencyKey, CreateOrderRequest deliveryParams) {
         CartDTO cartDTO = cartClient.getCart(userId);
@@ -73,7 +73,7 @@ public class OrderService {
                 .amount(totalPrice)
                 .build();
 
-        paymentClient.initiatePayment(idempotencyKey,paymentRequest);
+        initiatePaymentWithCircuitBreaker(idempotencyKey, paymentRequest);
 
         return order;
     }
@@ -86,5 +86,22 @@ public class OrderService {
         orderSagaService.cancelOrder(orderId, userId, reason);
         return orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+    }
+
+    /**
+     * Initiates payment with circuit breaker protection
+     * Falls back to fallback method if payment service is unavailable
+     */
+    @CircuitBreaker(name = "paymentService", fallbackMethod = "initiatePaymentFallback")
+    private PaymentRequest initiatePaymentWithCircuitBreaker(String idempotencyKey, PaymentRequest paymentRequest) {
+        log.info("Initiating payment for order: {} with circuit breaker", paymentRequest.getOrderId());
+        return paymentClient.initiatePayment(idempotencyKey, paymentRequest);
+    }
+
+    /**
+     * Fallback method when payment service circuit breaker is open
+     */
+    private PaymentRequest initiatePaymentFallback(String idempotencyKey, PaymentRequest paymentRequest, Throwable throwable) {
+        return paymentClientFallback.initiatePaymentFallback(idempotencyKey, paymentRequest, throwable);
     }
 }
