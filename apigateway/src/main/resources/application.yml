@@ -133,6 +133,7 @@ logging:
     root: INFO
     com.openshop.apigateway: INFO
     com.openshop.apigateway.filter.GlobalLoggingFilter: INFO
+    com.openshop.apigateway.filter.CorsLoggingFilter: INFO
     com.openshop.apigateway.config.JwtRequestFilter: INFO
     org.springframework.cloud.gateway: INFO
   pattern:

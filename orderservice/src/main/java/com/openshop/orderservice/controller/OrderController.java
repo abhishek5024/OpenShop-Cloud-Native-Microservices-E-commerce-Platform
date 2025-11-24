@@ -31,7 +31,7 @@ public class OrderController {
 
     @PostMapping
     public ResponseEntity<Object> createOrder(@RequestHeader("X-User-Id") Long userId,
-                                              @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+                                              @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey,
                                               @RequestBody(required = false) CreateOrderRequest request)  {
 
         log.info("Checkout initiated for userId: {} with delivery params: {}", userId, request);

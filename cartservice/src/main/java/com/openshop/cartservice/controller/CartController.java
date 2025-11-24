@@ -1,7 +1,7 @@
 package com.openshop.cartservice.controller;
 
 
-import com.openshop.cartservice.dto.AddCartItemRequestDTO;
+import com.openshop.cartservice.dto.UpdateCartItemRequestDTO;
 import com.openshop.cartservice.dto.CartDTO;
 import com.openshop.cartservice.dto.CartItemDTO;
 import com.openshop.cartservice.model.Cart;
@@ -40,24 +40,45 @@ public class CartController {
     }
 
     @PostMapping("/items")
-    public ResponseEntity<Cart> addItem(@RequestHeader("X-User-Id") Long userId, @Valid @RequestBody AddCartItemRequestDTO dto) {
+    public ResponseEntity<CartDTO> updateCartItem(@RequestHeader("X-User-Id") Long userId, @Valid @RequestBody UpdateCartItemRequestDTO dto) {
 
         CartItem item = CartItem.builder()
                 .productId(dto.getProductId())
                 .quantity(dto.getQuantity())
                 .build();
-        log.info("Adding item to cart for userId: {}, productId: {}, quantity: {}", userId, item.getProductId(), item.getQuantity());
-        Cart cart = cartService.addItem(userId, item);
-        log.info("Item successfully added to cart for userId: {}", userId);
-        return ResponseEntity.ok(cart);
-    }
 
-    @DeleteMapping("/items/{itemId}")
-    public ResponseEntity<Cart> removeItem(@RequestHeader("X-User-Id") Long userId, @PathVariable(required = true) Long itemId) {
-        log.info("Removing item from cart for userId: {}, itemId: {}", userId, itemId);
-        Cart cart = cartService.removeItem(userId, itemId);
-        log.info("Item successfully removed from cart for userId: {}", userId);
-        return ResponseEntity.ok(cart);
+        if (item.getQuantity() < 0) {
+            log.info("Removing item from cart for userId: {}, productId: {} due to non-positive quantity: {}", userId, item.getProductId(), item.getQuantity());
+            item.setQuantity(-item.getQuantity()); // Make quantity positive for removal
+            Cart cart = cartService.removeItem(userId, item);
+            log.info("Item successfully removed from cart for userId: {}", userId);
+            return ResponseEntity.ok(CartDTO.builder()
+                    .userId(cart.getUserId())
+                    .items(
+                            cart.getItems().stream()
+                                    .map(i -> CartItemDTO.builder()
+                                            .productId(i.getProductId())
+                                            .price(i.getPrice())
+                                            .quantity(i.getQuantity())
+                                            .build())
+                                    .toList()
+                    ).build());
+        } else {
+            log.info("Adding item to cart for userId: {}, productId: {}, quantity: {}", userId, item.getProductId(), item.getQuantity());
+            Cart cart = cartService.addItem(userId, item);
+            log.info("Item successfully added to cart for userId: {}", userId);
+            return ResponseEntity.ok(CartDTO.builder()
+                    .userId(cart.getUserId())
+                    .items(
+                            cart.getItems().stream()
+                                    .map(i -> CartItemDTO.builder()
+                                            .productId(i.getProductId())
+                                            .price(i.getPrice())
+                                            .quantity(i.getQuantity())
+                                            .build())
+                                    .toList()
+                    ).build());
+        }
     }
 
     @DeleteMapping("/items")

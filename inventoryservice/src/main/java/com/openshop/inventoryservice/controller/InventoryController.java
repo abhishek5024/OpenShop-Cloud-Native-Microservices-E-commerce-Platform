@@ -71,13 +71,13 @@ public class InventoryController {
     }
 
     @GetMapping("/{productId}")
-    public ResponseEntity<Inventory> getInventory(@PathVariable UUID productId) {
+    public ResponseEntity<InventoryRequest> getInventory(@PathVariable UUID productId) {
         log.debug("Get inventory request - productId: {}", productId);
-        // Anyone can view inventory levels (read-only)
+
         return inventoryService.getByProductId(productId)
                 .map(inventory -> {
                     log.debug("Inventory found - productId: {}, quantity: {}", productId, inventory.getQuantity());
-                    return ResponseEntity.ok(inventory);
+                    return ResponseEntity.ok(InventoryRequest.builder().productId(inventory.getProductId()).quantity(inventory.getQuantity()).build());
                 })
                 .orElseGet(() -> {
                     log.debug("Inventory not found - productId: {}", productId);

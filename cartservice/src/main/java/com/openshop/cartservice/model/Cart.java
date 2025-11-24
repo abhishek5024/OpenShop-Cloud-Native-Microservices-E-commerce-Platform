@@ -33,19 +33,4 @@ public class Cart {
     @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<CartItem> items = new ArrayList<>(); // ✅ Initialize here
-
-    public void addItem(CartItem item) {
-        items.add(item);
-        item.setCart(this);
-    }
-
-    public void removeItem(CartItem item) {
-        items.remove(item);
-        item.setCart(null);
-    }
-
-    public void clearItems() {
-        items.forEach(i -> i.setCart(null));
-        items.clear();
-    }
 }

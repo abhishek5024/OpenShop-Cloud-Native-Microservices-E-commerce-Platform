@@ -126,7 +126,9 @@ public class JwtRequestFilter extends AbstractGatewayFilterFactory<JwtRequestFil
             return role.equals("CUSTOMER") || role.equals("ADMIN");
         }
         if (path.startsWith("/api/inventory/")) {
-            return role.equals("SELLER") || role.equals("ADMIN");
+            // Allow all authenticated users to view inventory (GET requests)
+            // Write operations (POST/PUT) should be restricted at service level
+            return true;
         }
         if (path.startsWith("/api/notifications/")) {
             // Allow customers to view their notifications, ADMIN for all

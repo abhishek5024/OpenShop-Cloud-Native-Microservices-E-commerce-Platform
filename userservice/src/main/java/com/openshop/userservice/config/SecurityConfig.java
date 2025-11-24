@@ -91,8 +91,8 @@ public class SecurityConfig {
         // Add the custom JWT request filter before the UsernamePasswordAuthenticationFilter
         http.addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
 
-        // Enable CORS support
-        http.cors(c ->c.configurationSource(corsConfigurationSource()));
+//        // Enable CORS support
+//        http.cors(c ->c.configurationSource(corsConfigurationSource()));
 
         logger.info("HTTP security configuration complete.");
         return http.build();
