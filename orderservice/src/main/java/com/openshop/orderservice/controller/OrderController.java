@@ -2,6 +2,8 @@ package com.openshop.orderservice.controller;
 
 
 import com.openshop.orderservice.dto.CreateOrderRequest;
+import com.openshop.orderservice.dto.OrderResponseDTO;
+import com.openshop.orderservice.mapper.OrderMapper;
 import com.openshop.orderservice.model.Order;
 
 import com.openshop.orderservice.repository.OrderRepository;
@@ -9,6 +11,7 @@ import com.openshop.orderservice.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.hibernate.annotations.Parameter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -54,6 +57,28 @@ public class OrderController {
         List<Order> orders = orderService.getOrdersByUserId(userId);
         log.info("Retrieved {} orders for userId: {}", orders.size(), userId);
         return ResponseEntity.ok(orders);
+    }
+
+    @GetMapping("/{orderId}")
+    public ResponseEntity<OrderResponseDTO> getOrderById(@RequestHeader("X-User-Id") Long userId,
+                                                         @RequestHeader(value = "X-User-Role", required = false) String role,
+             @PathVariable UUID orderId) {
+
+
+        log.info("Fetching order by ID: {}, userId: {}", orderId, userId);
+        Order order = orderService.getOrderById(orderId);
+
+        // Verify user owns the order (if not admin)
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(role);
+        if (!isAdmin && userId != null && !order.getUserId().equals(userId)) {
+            log.warn("Unauthorized access to order: {} by user: {}", orderId, userId);
+            return ResponseEntity.status(403).build();
+        }
+
+        // Return DTO instead of entity
+        OrderResponseDTO responseDTO = OrderMapper.toResponseDTO(order);
+
+        return ResponseEntity.ok(responseDTO);
     }
 
     @PostMapping("/{orderId}/cancel")

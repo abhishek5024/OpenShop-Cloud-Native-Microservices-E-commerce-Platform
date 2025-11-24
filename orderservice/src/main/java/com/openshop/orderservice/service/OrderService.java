@@ -104,4 +104,9 @@ public class OrderService {
     private PaymentRequest initiatePaymentFallback(String idempotencyKey, PaymentRequest paymentRequest, Throwable throwable) {
         return paymentClientFallback.initiatePaymentFallback(idempotencyKey, paymentRequest, throwable);
     }
+
+    public Order getOrderById(UUID orderId) {
+        return orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+    }
 }
