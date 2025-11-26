@@ -132,7 +132,7 @@ type Query {
   """
   Get a single product by ID
   """
-  product(id: ID!): Product
+  product(id: ID!, lang: String): Product
 
   """
   Get all products with optional filtering, sorting, and pagination
@@ -142,6 +142,7 @@ type Query {
     sort: ProductSort
     first: Int = 20
     after: String
+    lang: String
   ): ProductConnection!
 
   """

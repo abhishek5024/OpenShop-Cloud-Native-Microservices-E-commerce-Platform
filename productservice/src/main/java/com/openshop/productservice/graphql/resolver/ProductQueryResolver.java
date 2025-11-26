@@ -5,6 +5,7 @@ import com.openshop.productservice.graphql.input.ProductSort;
 import com.openshop.productservice.graphql.type.ProductConnection;
 import com.openshop.productservice.model.Product;
 import com.openshop.productservice.service.ProductService;
+import com.openshop.productservice.service.TranslationService;
 import graphql.schema.DataFetchingEnvironment;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,16 +22,24 @@ import java.util.UUID;
 public class ProductQueryResolver {
 
     private final ProductService productService;
+    private final TranslationService translationService;
 
     @QueryMapping
-    public Product product(@Argument String id, DataFetchingEnvironment env) {
-        log.info("GraphQL Query: product(id={})", id);
-        
-        // Extract headers from GraphQL context
+    public Product product(@Argument String id, @Argument String lang, DataFetchingEnvironment env) {
+        log.info("GraphQL Query: product(id={}, lang={})", id, lang);
+
         Long userId = extractUserId(env);
         String role = extractUserRole(env);
-        
-        return productService.getProductById(UUID.fromString(id), userId, role);
+
+        Product product = productService.getProductById(UUID.fromString(id), userId, role);
+
+        // Translate description if language parameter is provided
+        if (lang != null && !lang.trim().isEmpty() && product.getDescription() != null) {
+            String translatedDescription = translationService.translateDescription(product.getDescription(), lang);
+            product.setDescription(translatedDescription);
+        }
+
+        return product;
     }
 
     @QueryMapping
@@ -39,25 +48,36 @@ public class ProductQueryResolver {
             @Argument ProductSort sort,
             @Argument Integer first,
             @Argument String after,
+            @Argument String lang,
             DataFetchingEnvironment env) {
-        
-        log.info("GraphQL Query: products(filter={}, sort={}, first={}, after={})", 
-            filter, sort, first, after);
-        
-        // Extract headers from GraphQL context
+
+        log.info("GraphQL Query: products(filter={}, sort={}, first={}, after={}, lang={})",
+                filter, sort, first, after, lang);
+
         Long userId = extractUserId(env);
         String role = extractUserRole(env);
-        
-        // For now, return a simple list wrapped in connection format
-        // TODO: Implement proper cursor-based pagination
+
         List<Product> allProducts = productService.getAllProducts(userId, role);
-        
+
+        // Translate descriptions if language parameter is provided
+        if (lang != null && !lang.trim().isEmpty()) {
+            allProducts = allProducts.stream()
+                    .map(product -> {
+                        if (product.getDescription() != null) {
+                            String translatedDescription = translationService.translateDescription(product.getDescription(), lang);
+                            product.setDescription(translatedDescription);
+                        }
+                        return product;
+                    })
+                    .toList();
+        }
+
         return new ProductConnection(
-            allProducts.stream()
-                .map(p -> new com.openshop.productservice.graphql.type.ProductEdge(p, p.getId().toString()))
-                .toList(),
-            new com.openshop.productservice.graphql.type.PageInfo(false, false, null, null),
-            allProducts.size()
+                allProducts.stream()
+                        .map(p -> new com.openshop.productservice.graphql.type.ProductEdge(p, p.getId().toString()))
+                        .toList(),
+                new com.openshop.productservice.graphql.type.PageInfo(false, false, null, null),
+                allProducts.size()
         );
     }
 
@@ -65,20 +85,35 @@ public class ProductQueryResolver {
     public List<Product> myProducts(
             @Argument ProductFilter filter,
             @Argument ProductSort sort,
+            @Argument String lang,
             DataFetchingEnvironment env) {
-        
-        log.info("GraphQL Query: myProducts(filter={}, sort={})", filter, sort);
-        
-        // Extract headers from GraphQL context
+
+        log.info("GraphQL Query: myProducts(filter={}, sort={}, lang={})", filter, sort, lang);
+
         Long userId = extractUserId(env);
         String role = extractUserRole(env);
-        
+
         if (!"SELLER".equalsIgnoreCase(role)) {
             throw new com.openshop.productservice.exception.UnauthorizedException(
-                "Only sellers can access myProducts");
+                    "Only sellers can access myProducts");
         }
-        
-        return productService.getSellerProducts(userId);
+
+        List<Product> products = productService.getSellerProducts(userId);
+
+        // Translate descriptions if language parameter is provided
+        if (lang != null && !lang.trim().isEmpty()) {
+            products = products.stream()
+                    .map(product -> {
+                        if (product.getDescription() != null) {
+                            String translatedDescription = translationService.translateDescription(product.getDescription(), lang);
+                            product.setDescription(translatedDescription);
+                        }
+                        return product;
+                    })
+                    .toList();
+        }
+
+        return products;
     }
 
     @QueryMapping
@@ -87,29 +122,40 @@ public class ProductQueryResolver {
             @Argument String category,
             @Argument Integer first,
             @Argument String after,
+            @Argument String lang,
             DataFetchingEnvironment env) {
-        
-        log.info("GraphQL Query: searchProducts(query={}, category={}, first={}, after={})", 
-            query, category, first, after);
-        
-        // Extract headers from GraphQL context
+
+        log.info("GraphQL Query: searchProducts(query={}, category={}, first={}, after={}, lang={})",
+                query, category, first, after, lang);
+
         Long userId = extractUserId(env);
         String role = extractUserRole(env);
-        
-        // For now, use getAllProducts and filter by search term
-        // TODO: Implement proper search functionality
+
         List<Product> allProducts = productService.getAllProducts(userId, role);
         List<Product> filtered = allProducts.stream()
-            .filter(p -> p.getName().toLowerCase().contains(query.toLowerCase()) ||
+                .filter(p -> p.getName().toLowerCase().contains(query.toLowerCase()) ||
                         (p.getDescription() != null && p.getDescription().toLowerCase().contains(query.toLowerCase())))
-            .toList();
-        
+                .toList();
+
+        // Translate descriptions if language parameter is provided
+        if (lang != null && !lang.trim().isEmpty()) {
+            filtered = filtered.stream()
+                    .map(product -> {
+                        if (product.getDescription() != null) {
+                            String translatedDescription = translationService.translateDescription(product.getDescription(), lang);
+                            product.setDescription(translatedDescription);
+                        }
+                        return product;
+                    })
+                    .toList();
+        }
+
         return new ProductConnection(
-            filtered.stream()
-                .map(p -> new com.openshop.productservice.graphql.type.ProductEdge(p, p.getId().toString()))
-                .toList(),
-            new com.openshop.productservice.graphql.type.PageInfo(false, false, null, null),
-            filtered.size()
+                filtered.stream()
+                        .map(p -> new com.openshop.productservice.graphql.type.ProductEdge(p, p.getId().toString()))
+                        .toList(),
+                new com.openshop.productservice.graphql.type.PageInfo(false, false, null, null),
+                filtered.size()
         );
     }
 
