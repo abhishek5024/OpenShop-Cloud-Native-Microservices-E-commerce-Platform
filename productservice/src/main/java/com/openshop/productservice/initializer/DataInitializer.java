@@ -97,16 +97,6 @@ public class DataInitializer {
                     "https://example.com/sneakers.jpg"
             );
 
-            Product smartWatch = createProductIfNotExists(
-                    "Advanced Smart Watch",
-                    "Experience the future on your wrist with this cutting-edge smartwatch featuring a vibrant AMOLED display, comprehensive health monitoring including heart rate, blood oxygen, and sleep tracking, built-in GPS for accurate workout tracking, water resistance up to 50 meters, seamless smartphone integration with call and message notifications, customizable watch faces, long-lasting battery life up to 7 days, voice assistant support, and premium materials including aerospace-grade aluminum case with interchangeable sport and leather bands suitable for both casual and professional settings.",
-                    "electronics",
-                    299.99,
-                    "USD",
-                    "WATCH-001",
-                    2L,
-                    "https://example.com/smartwatch.jpg"
-            );
 
 
             System.out.println("Database initialization completed successfully!");
