@@ -15,7 +15,7 @@ The OpenShop application consists of the following microservices:
 - **API Gateway** (Port 8080) - Entry point for all client requests
 - **User Service** (Port 8081) - User authentication and management
 - **Product Service** (Port 8082) - Product catalog management
-- **Order Service** (Port 8083) - Order processing with Apache Camel Saga pattern
+- **Order Service** (Port 8083) - Order processing with Kafka-based Saga pattern
 - **Payment Service** (Port 8086) - Payment processing
 - **Cart Service** (Port 8085) - Shopping cart management
 - **Inventory Service** (Port 8086) - Inventory management
@@ -31,13 +31,13 @@ The OpenShop application consists of the following microservices:
 ### 2. Replaced RestTemplate with Spring Cloud OpenFeign
 - **ProductService**: Uses `InventoryClient` to communicate with Inventory Service
 - **CartService**: Uses `ProductClient` and `OrderClient` for inter-service communication
-- **OrderService**: Updated Camel processors to use environment variables
-- **PaymentService**: Updated compensation routes to use environment variables
+- **OrderService**: Uses Kafka for event-driven Saga orchestration
+- **PaymentService**: Consumes Kafka events for payment processing
 
 ### 3. Service Communication
 Services communicate using:
 - **OpenFeign** for synchronous REST calls (ProductService, CartService)
-- **RestTemplate with environment variables** for Apache Camel Saga orchestration (OrderService, PaymentService)
+- **Kafka** for event-driven Saga orchestration (OrderService, PaymentService, InventoryService, ShippingService)
 
 ## Deployment Steps
 
@@ -169,12 +169,13 @@ These can be overridden in the Kubernetes deployment manifests if needed.
 1. Client → API Gateway → Product Service
 2. Product Service → (Feign) → Inventory Service (creates inventory record)
 
-### Order Placement Flow (Apache Camel Saga):
+### Order Placement Flow (Kafka-based Saga):
 1. Client → API Gateway → Cart Service → Order Service
-2. Order Service → (Camel Saga) → Payment Service
-3. Order Service → (Camel Saga) → Inventory Service
-4. On success: Order Service → Cart Service (clear cart)
-5. On failure: Saga compensation kicks in
+2. Order Service → (Kafka) → Inventory Service (reserve inventory)
+3. Order Service → (Kafka) → Payment Service (process payment)
+4. Order Service → (Kafka) → Shipping Service (create shipment)
+5. On success: Order Service → Cart Service (clear cart)
+6. On failure: Saga compensation kicks in via Kafka events
 
 ### Cart Checkout Flow:
 1. Client → API Gateway → Cart Service

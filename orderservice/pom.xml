@@ -101,7 +101,7 @@
             <scope>test</scope>
         </dependency>
 
-	</dependencies>
+    </dependencies>
 	<dependencyManagement>
 		<dependencies>
 			<dependency>

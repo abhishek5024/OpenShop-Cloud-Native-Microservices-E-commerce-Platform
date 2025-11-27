@@ -24,7 +24,7 @@ for service in "${services[@]}"; do
     echo "Creating Dockerfile for $service..."
     
     cat > "$service/Dockerfile" << 'EOF'
-FROM openjdk:17-jdk-slim
+FROM sapmachine:17
 
 WORKDIR /app
 

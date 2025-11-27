@@ -1,124 +1,155 @@
 openapi: 3.0.3
 info:
-  title: OpenShop Microservices API
+  title: OpenShop E-Commerce Microservices API
   description: |
-    Complete API specification for OpenShop - an enterprise e-commerce platform with microservices architecture.
+    Comprehensive API documentation for OpenShop - A production-grade e-commerce platform built with microservices architecture.
     
-    **Architecture Overview:**
-    - Event-driven Saga pattern using Apache Kafka for distributed transactions
-    - JWT-based authentication with role-based access control (RBAC)
-    - GraphQL support for flexible product queries
-    - Database per service pattern with PostgreSQL
-    - API Gateway for centralized routing and security
+    ## Architecture Overview
+    OpenShop implements an event-driven microservices architecture with the following key services:
+    - **API Gateway** (Port 8080): Single entry point for all client requests
+    - **User Service** (Port 8081): Authentication, user management, JWT
+    - **Product Service** (Port 8082): Product catalog with GraphQL support
+    - **Order Service** (Port 8083): Order management with Saga orchestration
+    - **Payment Service** (Port 8084): Payment processing with idempotency
+    - **Cart Service** (Port 8085): Shopping cart management
+    - **Inventory Service** (Port 8086): Stock management and reservations
+    - **Notification Service** (Port 8087): Multi-channel notifications
+    - **Shipping Service** (Port 8088): Shipment tracking and fulfillment
     
-    **Key Features:**
-    - Distributed transaction management with automatic compensation
-    - Idempotent payment processing
-    - Real-time inventory reservation
-    - Asynchronous event-driven communication
-    - Multi-role support (Admin, Seller, Customer)
+    ## Key Features
+    - JWT-based authentication and authorization
+    - Event-driven communication via Apache Kafka
+    - Distributed transaction management using Saga pattern
+    - Circuit breaker pattern for fault tolerance
+    - GraphQL API for flexible product queries
+    - Database per service pattern
+    - Idempotent operations for critical workflows
     
-    **Services Stack:**
-    - API Gateway (Spring Cloud Gateway) - Port 8080
-    - User Service (Authentication & Authorization) - Port 8081
-    - Product Service (Catalog with GraphQL) - Port 8082
-    - Order Service (Saga Orchestration) - Port 8083
-    - Payment Service (Payment Processing) - Port 8084
-    - Cart Service (Shopping Cart) - Port 8085
-    - Inventory Service (Stock Management) - Port 8086
-    - Notification Service (Alerts) - Port 8087
-    - Shipping Service (Shipment Tracking) - Port 8088
+    ## Getting Started
+    1. Register a new user account using POST /api/auth/register
+    2. Login to receive a JWT token using POST /api/auth/login
+    3. Include the JWT token in the Authorization header as "Bearer {token}"
+    4. The API Gateway will extract user information and pass it via headers (X-User-Id, X-User-Role)
     
-    **Infrastructure:**
-    - Apache Kafka (Message Broker) - Port 9092
-    - Zookeeper (Kafka Coordination) - Port 2181
-    - PostgreSQL Databases (Per Service) - Ports 5432-5439
-    
-  version: 2.0.0
+  version: 1.0.0
   contact:
-    name: OpenShop API Support
-    email: support@openshop.com
+    name: OpenShop Development Team
+    url: https://github.com/CuriousRadhika/OpenShop
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
 
 servers:
   - url: http://localhost:8080
-    description: API Gateway (Development) - Single entry point for all client requests
+    description: Local Development - API Gateway
   - url: http://localhost:8081
-    description: User Service (Direct) - Authentication and user management
+    description: Local Development - User Service (Direct)
   - url: http://localhost:8082
-    description: Product Service (Direct) - Product catalog with GraphQL support
+    description: Local Development - Product Service (Direct)
   - url: http://localhost:8083
-    description: Order Service (Direct) - Order orchestration with Saga pattern
+    description: Local Development - Order Service (Direct)
   - url: http://localhost:8084
-    description: Payment Service (Direct) - Payment processing with idempotency
+    description: Local Development - Payment Service (Direct)
   - url: http://localhost:8085
-    description: Cart Service (Direct) - Shopping cart management
+    description: Local Development - Cart Service (Direct)
   - url: http://localhost:8086
-    description: Inventory Service (Direct) - Stock management and reservation
-  - url: http://localhost:8087
-    description: Notification Service (Direct) - Multi-channel notifications
+    description: Local Development - Inventory Service (Direct)
   - url: http://localhost:8088
-    description: Shipping Service (Direct) - Shipment tracking and management
-
-# Infrastructure Components (Non-HTTP)
-# - Kafka Broker: localhost:9092 (Event streaming for Saga pattern)
-# - Zookeeper: localhost:2181 (Kafka cluster coordination)
-# 
-# PostgreSQL Databases (Per Service):
-# - User DB: localhost:5432 (userdb)
-# - Product DB: localhost:5433 (productdb)
-# - Order DB: localhost:5434 (orderdb)
-# - Cart DB: localhost:5435 (cartdb)
-# - Inventory DB: localhost:5436 (inventorydb)
-# - Payment DB: localhost:5437 (paymentdb)
-# - Notification DB: localhost:5438 (notificationdb)
-# - Shipping DB: localhost:5439 (shippingdb)
+    description: Local Development - Shipping Service (Direct)
 
 tags:
   - name: Authentication
-    description: User authentication and JWT token management
-  - name: User Management
-    description: User profile and account management with RBAC
+    description: User authentication and registration endpoints
+  - name: Users
+    description: User profile management
   - name: Products
-    description: Product catalog with REST and GraphQL APIs
+    description: Product catalog management (REST & GraphQL)
   - name: Cart
-    description: Shopping cart operations with checkout
+    description: Shopping cart operations
   - name: Orders
-    description: Order management with distributed Saga orchestration
+    description: Order management and saga orchestration
+  - name: Payments
+    description: Payment processing and webhooks
   - name: Inventory
-    description: Stock management with reservation and compensation
-  - name: Payment
-    description: Payment processing with idempotency and refunds
+    description: Stock management and reservations
   - name: Shipping
-    description: Shipment tracking with status updates
-  - name: Notifications
-    description: Multi-channel notification system (Email, SMS, In-App)
-
-security:
-  - BearerAuth: []
+    description: Shipment tracking and fulfillment
 
 paths:
-  # ============================================================================
-  # Authentication Endpoints (User Service via API Gateway)
-  # ============================================================================
+  /api/auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      description: |
+        Create a new user account. Username and email must be unique.
+        Default role is CUSTOMER unless specified as SELLER.
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              customer:
+                summary: Register as Customer
+                value:
+                  username: johndoe
+                  email: john@example.com
+                  password: SecurePass123!
+                  name: John Doe
+                  role: CUSTOMER
+              seller:
+                summary: Register as Seller
+                value:
+                  username: janeshop
+                  email: jane@example.com
+                  password: SecurePass123!
+                  name: Jane's Shop
+                  role: SELLER
+      responses:
+        '201':
+          description: User registered successfully
+          headers:
+            Location:
+              description: URI of the created user resource
+              schema:
+                type: string
+                example: /api/users/1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDTO'
+        '409':
+          description: Username or email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                usernameExists:
+                  value:
+                    error: Username already exists
+                emailExists:
+                  value:
+                    error: Email already exists
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/auth/login:
     post:
       tags:
         - Authentication
-      summary: User login
+      summary: Authenticate user
       description: |
-        Authenticate user credentials and return JWT token with user details.
-        
-        **Flow:**
-        1. Validates username and password
-        2. Generates JWT token with userId, role, and expiration
-        3. Returns token and user information
-        
-        **Token Format:** Bearer token with 24-hour expiration (configurable)
-      operationId: login
-      security: []
+        Authenticate with username and password to receive a JWT token.
+        The token should be included in subsequent requests as Bearer token.
+      operationId: loginUser
       requestBody:
         required: true
         content:
@@ -126,8 +157,8 @@ paths:
             schema:
               $ref: '#/components/schemas/LoginRequest'
             example:
-              username: john_customer
-              password: password123
+              username: johndoe
+              password: SecurePass123!
       responses:
         '200':
           description: Authentication successful
@@ -137,177 +168,16 @@ paths:
                 $ref: '#/components/schemas/LoginResponse'
               example:
                 token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-                expiresAt: "2025-01-14T10:00:00"
+                expiresAt: 1732715400000
                 user:
                   id: 1
-                  username: john_customer
-                  role: CUSTOMER
+                  username: johndoe
                   email: john@example.com
+                  name: John Doe
+                  role: CUSTOMER
+                  active: true
         '401':
           description: Invalid credentials
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              example:
-                message: Invalid username or password
-                code: INVALID_CREDENTIALS
-                timestamp: "2025-01-13T10:00:00"
-
-  /api/auth/register:
-    post:
-      tags:
-        - Authentication
-      summary: Register new user
-      description: |
-        Create a new user account with specified role (CUSTOMER, SELLER, or ADMIN).
-        
-        **Validation:**
-        - Username must be unique
-        - Email must be valid format
-        - Password is encrypted using BCrypt
-        - All required fields must be provided
-        
-        **Roles:**
-        - CUSTOMER: Can browse, purchase, and manage orders
-        - SELLER: Can create and manage products, inventory
-        - ADMIN: Full system access (typically created via database)
-      operationId: register
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserRegistration'
-            example:
-              name: John Doe
-              username: john_customer
-              password: password123
-              email: john@example.com
-              role: CUSTOMER
-      responses:
-        '201':
-          description: User registered successfully
-          headers:
-            Location:
-              schema:
-                type: string
-              description: URI of the created user resource
-              example: /api/users/1
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserDTO'
-              example:
-                id: 1
-                name: John Doe
-                username: john_customer
-                email: john@example.com
-                role: CUSTOMER
-                createdAt: "2025-01-13T10:00:00"
-                updatedAt: "2025-01-13T10:00:00"
-        '400':
-          description: Invalid input (missing required fields or invalid format)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: Username or email already exists
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  # ============================================================================
-  # User Management Endpoints
-  # ============================================================================
-  /api/users/{id}:
-    get:
-      tags:
-        - User Management
-      summary: Get user by ID
-      description: |
-        Retrieve user details by ID.
-        
-        **Authorization:**
-        - Users can view their own profile
-        - Admins can view any user profile
-      operationId: getUserById
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-          example: 1
-        - name: X-User-Id
-          in: header
-          required: false
-          schema:
-            type: integer
-            format: int64
-          description: Requesting user's ID (from JWT, auto-populated by API Gateway)
-        - name: X-User-Role
-          in: header
-          required: false
-          schema:
-            type: string
-          description: Requesting user's role (from JWT, auto-populated by API Gateway)
-      responses:
-        '200':
-          description: User found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserDTO'
-        '401':
-          description: Unauthorized - can only view own profile or must be admin
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-    delete:
-      tags:
-        - User Management
-      summary: Delete user
-      description: |
-        Delete user by ID.
-        
-        **Authorization:** Admin only
-      operationId: deleteUser
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-        - name: X-User-Role
-          in: header
-          required: false
-          schema:
-            type: string
-          description: User role (must be ADMIN)
-      responses:
-        '204':
-          description: User deleted successfully
-        '401':
-          description: Unauthorized - only administrators can delete users
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: User not found
           content:
             application/json:
               schema:
@@ -316,135 +186,81 @@ paths:
   /api/users/me:
     get:
       tags:
-        - User Management
-      summary: Get current user details
-      description: Fetch profile details of the currently authenticated user
-      operationId: getMyDetails
+        - Users
+      summary: Get current user profile
+      description: Retrieve the profile details of the authenticated user
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
       responses:
         '200':
-          description: User profile retrieved
+          description: User profile retrieved successfully
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
         '404':
           description: User not found
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    
     put:
       tags:
-        - User Management
+        - Users
       summary: Update current user profile
-      description: Update the authenticated user's information (name, email, password)
-      operationId: updateMyProfile
+      description: Update the authenticated user's profile information
+      operationId: updateCurrentUser
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserUpdate'
-            example:
-              name: John Doe Updated
-              email: john.updated@example.com
-              password: newpassword123
+              $ref: '#/components/schemas/UserUpdateRequest'
       responses:
         '200':
-          description: User updated successfully
+          description: User profile updated successfully
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserDTO'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
         '404':
           description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
 
-  # ============================================================================
-  # Product Endpoints (Product Service)
-  # ============================================================================
   /api/products:
-    post:
-      tags:
-        - Products
-      summary: Create new product
-      description: |
-        Add a new product to the catalog.
-        
-        **Authorization:** Seller or Admin only
-        
-        **Process:**
-        1. Validates user role (SELLER or ADMIN)
-        2. Sets sellerId from authenticated user
-        3. Creates product in database
-        4. Automatically creates inventory record with 0 quantity
-      operationId: createProduct
-      parameters:
-        - name: X-User-Id
-          in: header
-          required: true
-          schema:
-            type: integer
-            format: int64
-          description: User ID (automatically set as sellerId)
-        - name: X-User-Role
-          in: header
-          required: true
-          schema:
-            type: string
-          description: User role (must be SELLER or ADMIN)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ProductCreate'
-            example:
-              name: MacBook Pro 16"
-              description: Apple M3 Pro, 36GB RAM, 1TB SSD
-              category: Laptops
-              price: 2499.00
-              currency: USD
-              sku: MBP-M3-36-1TB
-              imageUrl: https://example.com/mbp.jpg
-              status: ACTIVE
-      responses:
-        '200':
-          description: Product created successfully
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Product'
-        '401':
-          description: Unauthorized - only sellers and admins can create products
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
     get:
       tags:
         - Products
       summary: Get all products
-      description: Retrieve list of all products in the catalog (public endpoint)
+      description: |
+        Retrieve a list of all products. 
+        - CUSTOMER role: Only sees AVAILABLE products
+        - SELLER role: Sees only their own products (all statuses)
+        - No authentication: Only sees AVAILABLE products
       operationId: getAllProducts
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
         - name: X-User-Id
           in: header
-          required: false
+          description: User ID (injected by API Gateway)
           schema:
             type: integer
             format: int64
-          description: User ID (optional, for authorization context)
         - name: X-User-Role
           in: header
-          required: false
+          description: User role (injected by API Gateway)
           schema:
             type: string
-          description: User role (optional, for authorization context)
+            enum: [CUSTOMER, SELLER, ADMIN]
       responses:
         '200':
           description: Products retrieved successfully
@@ -454,233 +270,226 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Product'
+    
+    post:
+      tags:
+        - Products
+      summary: Create a new product
+      description: Create a new product. Only accessible to users with SELLER role.
+      operationId: createProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          description: Seller ID (injected by API Gateway)
+          schema:
+            type: integer
+            format: int64
+        - name: X-User-Role
+          in: header
+          required: true
+          description: Must be SELLER
+          schema:
+            type: string
+            enum: [SELLER]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+            example:
+              name: Wireless Bluetooth Headphones
+              description: Premium noise-cancelling headphones with 30-hour battery life
+              category: Electronics
+              price: 149.99
+              currency: USD
+              sku: WBH-001
+              imageUrl: https://example.com/images/headphones.jpg
+      responses:
+        '201':
+          description: Product created successfully
+          headers:
+            Location:
+              description: URI of the created product
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Only sellers can create products
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/products/{id}:
     get:
       tags:
         - Products
       summary: Get product by ID
-      description: Retrieve a single product by its UUID (public endpoint)
+      description: Retrieve a specific product by its ID
       operationId: getProductById
-      security: []
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
         - name: id
           in: path
           required: true
+          description: Product UUID
           schema:
             type: string
             format: uuid
-          example: 123e4567-e89b-12d3-a456-426614174000
         - name: X-User-Id
           in: header
-          required: false
+          description: User ID (injected by API Gateway)
           schema:
             type: integer
             format: int64
         - name: X-User-Role
           in: header
-          required: false
+          description: User role (injected by API Gateway)
           schema:
             type: string
+            enum: [CUSTOMER, SELLER, ADMIN]
       responses:
         '200':
-          description: Product found
+          description: Product retrieved successfully
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Product'
         '404':
           description: Product not found
-
-  /api/products/update/{id}:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    
     put:
       tags:
         - Products
-      summary: Update product
-      description: |
-        Update an existing product.
-        
-        **Authorization:**
-        - Seller can update only their own products
-        - Admin can update any product
+      summary: Update a product
+      description: Update an existing product. Only the seller who created the product can update it.
       operationId: updateProduct
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
           required: true
+          description: Product UUID
           schema:
             type: string
             format: uuid
         - name: X-User-Id
           in: header
           required: true
+          description: Seller ID (injected by API Gateway)
           schema:
             type: integer
             format: int64
-          description: Seller ID (used for ownership validation)
         - name: X-User-Role
           in: header
           required: true
+          description: Must be SELLER
           schema:
             type: string
-          description: User role (must be SELLER or ADMIN)
+            enum: [SELLER]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProductUpdate'
+              $ref: '#/components/schemas/CreateProductRequest'
       responses:
         '200':
           description: Product updated successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Product'
+                $ref: '#/components/schemas/ProductResponse'
         '401':
-          description: Unauthorized - only sellers and admins can update products
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/UnauthorizedError'
         '403':
-          description: Forbidden - not authorized to update this product
+          description: Not authorized to update this product
         '404':
           description: Product not found
 
-  /api/products/graphql:
+  /graphql:
     post:
       tags:
         - Products
-      summary: GraphQL endpoint for products
+      summary: GraphQL endpoint for product queries
       description: |
-        Query and mutate products using GraphQL for flexible data retrieval.
+        Execute GraphQL queries for flexible product catalog access.
         
-        **Supported Operations:**
-        - Query: `products` (list all), `product(id)` (single product)
-        - Mutation: `createProduct(input)`, `updateProduct(id, input)`
+        Example queries:
+        ```graphql
+        query {
+          products(filter: {category: "Electronics"}, sort: {field: PRICE, direction: ASC}) {
+            id
+            name
+            description
+            price
+            currency
+            category
+            imageUrl
+          }
+        }
         
-        **Features:**
-        - Nested field selection
-        - Reduced over-fetching
-        - Single request for multiple resources
-        - Type-safe queries
-        
-        **Authorization:**
-        - Queries: Public (no authentication required)
-        - Mutations: Require SELLER or ADMIN role
-      operationId: graphqlProducts
-      security: []
-      parameters:
-        - name: X-User-Id
-          in: header
-          required: false
-          schema:
-            type: integer
-            format: int64
-          description: User ID (required for mutations)
-        - name: X-User-Role
-          in: header
-          required: false
-          schema:
-            type: string
-          description: User role (required for mutations - SELLER or ADMIN)
+        query {
+          product(id: "123e4567-e89b-12d3-a456-426614174000") {
+            id
+            name
+            description
+            price
+            seller {
+              id
+              name
+            }
+          }
+        }
+        ```
+      operationId: graphqlQuery
+      security:
+        - bearerAuth: []
+        - {}
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - query
               properties:
                 query:
                   type: string
-                  description: GraphQL query or mutation
+                  description: GraphQL query string
                 variables:
                   type: object
-                  description: Variables for the GraphQL query
-                operationName:
-                  type: string
-                  description: Name of the operation to execute
-            examples:
-              getAllProducts:
-                summary: Get all products
-                value:
-                  query: |
-                    query {
-                      products {
-                        id
-                        name
-                        description
-                        category
-                        price
-                        currency
-                        sku
-                        sellerId
-                        imageUrl
-                        status
-                        createdAt
-                        updatedAt
-                      }
-                    }
-              getProductById:
-                summary: Get product by ID
-                value:
-                  query: |
-                    query($id: ID!) {
-                      product(id: $id) {
-                        id
-                        name
-                        description
-                        price
-                        status
-                      }
-                    }
-                  variables:
-                    id: "123e4567-e89b-12d3-a456-426614174000"
-              createProduct:
-                summary: Create a new product (requires SELLER role)
-                value:
-                  query: |
-                    mutation($input: ProductInput!) {
-                      createProduct(input: $input) {
-                        id
-                        name
-                        price
-                        status
-                      }
-                    }
-                  variables:
-                    input:
-                      name: "Gaming Laptop"
-                      description: "High-performance gaming laptop"
-                      category: "Electronics"
-                      price: 1299.99
-                      currency: "USD"
-                      sku: "GMLAP-001"
-                      imageUrl: "https://example.com/laptop.jpg"
-                      status: "ACTIVE"
-              updateProduct:
-                summary: Update existing product (requires SELLER role and ownership)
-                value:
-                  query: |
-                    mutation($id: ID!, $input: ProductInput!) {
-                      updateProduct(id: $id, input: $input) {
-                        id
-                        name
-                        price
-                        updatedAt
-                      }
-                    }
-                  variables:
-                    id: "123e4567-e89b-12d3-a456-426614174000"
-                    input:
-                      name: "Updated Laptop Name"
-                      price: 1399.99
+                  description: Query variables
+            example:
+              query: |
+                query GetProducts($category: String) {
+                  products(filter: {category: $category}) {
+                    id
+                    name
+                    price
+                    category
+                  }
+                }
+              variables:
+                category: Electronics
       responses:
         '200':
-          description: GraphQL response
+          description: GraphQL query executed successfully
           content:
             application/json:
               schema:
@@ -688,46 +497,28 @@ paths:
                 properties:
                   data:
                     type: object
-                    description: Successful query/mutation results
                   errors:
                     type: array
-                    description: GraphQL errors if any
                     items:
                       type: object
-                      properties:
-                        message:
-                          type: string
-                        path:
-                          type: array
-                          items:
-                            type: string
-                        extensions:
-                          type: object
-        '400':
-          description: Invalid GraphQL query
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
 
-  # ============================================================================
-  # Cart Endpoints (Cart Service)
-  # ============================================================================
   /api/cart:
     get:
       tags:
         - Cart
-      summary: Get user cart
+      summary: Get user's cart
       description: Retrieve the shopping cart for the authenticated user
       operationId: getCart
+      security:
+        - bearerAuth: []
       parameters:
         - name: X-User-Id
           in: header
           required: true
+          description: User ID (injected by API Gateway)
           schema:
             type: integer
             format: int64
-          description: User ID from authentication context (auto-populated by API Gateway)
       responses:
         '200':
           description: Cart retrieved successfully
@@ -735,198 +526,162 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Cart'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
 
-  /api/cart/add:
+  /api/cart/items:
     post:
       tags:
         - Cart
-      summary: Add item to cart
-      description: Add a product to the user's shopping cart
-      operationId: addItemToCart
+      summary: Add or update cart item
+      description: |
+        Add a product to cart or update quantity. 
+        - Positive quantity: Add/update item
+        - Negative quantity: Remove item (quantity will be made positive for removal)
+      operationId: updateCartItem
+      security:
+        - bearerAuth: []
       parameters:
         - name: X-User-Id
           in: header
           required: true
+          description: User ID (injected by API Gateway)
           schema:
             type: integer
             format: int64
-          description: User ID from authentication context
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CartItemInput'
-            example:
-              productId: 123e4567-e89b-12d3-a456-426614174000
-              quantity: 2
-              price: 999.99
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+            examples:
+              addItem:
+                summary: Add item to cart
+                value:
+                  productId: 123e4567-e89b-12d3-a456-426614174000
+                  quantity: 2
+              removeItem:
+                summary: Remove item from cart
+                value:
+                  productId: 123e4567-e89b-12d3-a456-426614174000
+                  quantity: -1
       responses:
         '200':
-          description: Item added to cart
+          description: Cart updated successfully
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Cart'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '400':
+          description: Invalid request or insufficient stock
 
-  /api/cart/remove/{itemId}:
-    delete:
-      tags:
-        - Cart
-      summary: Remove item from cart
-      description: Remove a specific item from the user's cart
-      operationId: removeItemFromCart
-      parameters:
-        - name: X-User-Id
-          in: header
-          required: true
-          schema:
-            type: integer
-            format: int64
-          description: User ID from authentication context
-        - name: itemId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-          example: 1
-      responses:
-        '200':
-          description: Item removed from cart
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Cart'
-
-  /api/cart/clear:
     delete:
       tags:
         - Cart
       summary: Clear cart
       description: Remove all items from the user's cart
       operationId: clearCart
+      security:
+        - bearerAuth: []
       parameters:
         - name: X-User-Id
           in: header
           required: true
+          description: User ID (injected by API Gateway)
           schema:
             type: integer
             format: int64
-          description: User ID from authentication context
-      responses:
-        '204':
-          description: Cart cleared successfully
-
-  /api/cart/checkout:
-    post:
-      tags:
-        - Cart
-      summary: Checkout cart
-      description: |
-        Process cart checkout and create orders using distributed Saga pattern.
-        
-        **Saga Orchestration Flow:**
-        1. Cart Service → Creates orders for each product
-        2. Order Service → Publishes inventory reserve request to Kafka
-        3. Inventory Service → Reserves stock and publishes response
-        4. Order Service → Publishes payment request to Kafka
-        5. Payment Service → Processes payment and publishes response
-        6. Order Service → Publishes shipping request to Kafka
-        7. Shipping Service → Creates shipment and publishes response
-        8. On failure: Automatic compensation (rollback)
-        
-        **Compensation Scenarios:**
-        - Payment fails → Release inventory reservation
-        - Inventory insufficient → Cancel payment (if processed)
-        - Any service unavailable → Rollback all completed steps
-      operationId: checkoutCart
-      parameters:
-        - name: X-User-Id
-          in: header
-          required: true
-          schema:
-            type: integer
-            format: int64
-          description: User ID from authentication context
-        - name: X-User-Name
-          in: header
-          required: false
-          schema:
-            type: string
-          description: Username from authentication context
-        - name: X-User-Role
-          in: header
-          required: false
-          schema:
-            type: string
-          description: User role from authentication context
       responses:
         '200':
-          description: Checkout successful
+          description: Cart cleared successfully
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    example: Checkout completed successfully
-                  orderIds:
-                    type: array
-                    items:
-                      type: string
-                      format: uuid
-                  totalAmount:
-                    type: number
-                    format: double
+                $ref: '#/components/schemas/Cart'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/orders:
+    post:
+      tags:
+        - Orders
+      summary: Create order (checkout)
+      description: |
+        Create an order from the user's cart. This initiates a distributed saga:
+        1. Reserve inventory
+        2. Process payment
+        3. Create shipment
+        4. Send notifications
+        
+        Supports idempotency via X-Idempotency-Key header.
+      operationId: createOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          description: User ID (injected by API Gateway)
+          schema:
+            type: integer
+            format: int64
+        - name: X-Idempotency-Key
+          in: header
+          description: Idempotency key to prevent duplicate orders
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+            example:
+              shippingAddress: 123 Main St, Springfield, IL 62701
+              paymentMethod: CREDIT_CARD
+      responses:
+        '200':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
         '400':
-          description: Cart is empty or checkout failed
+          description: Cart is empty or invalid request
           content:
             application/json:
               schema:
                 type: string
+                example: Cart is empty. Cannot checkout.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
 
-  # ============================================================================
-  # Order Endpoints (Order Service with Saga Pattern)
-  # ============================================================================
-  /api/orders/placeCart:
-    post:
-      tags:
-        - Orders
-      summary: Place cart order
-      description: |
-        Create orders from cart (internal service call from cart service).
-        
-        **Process:**
-        1. Receives cart items
-        2. Creates individual orders for each product
-        3. Initiates Saga orchestration via Kafka events
-        4. Returns order confirmation
-      operationId: placeCartOrder
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CartDTO'
-      responses:
-        '200':
-          description: Orders created successfully
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Order'
-
-  /api/orders:
+  /api/orders/user:
     get:
       tags:
         - Orders
-      summary: Get all orders
-      description: Retrieve all orders in the system (typically admin use)
-      operationId: getAllOrders
+      summary: Get user's orders
+      description: Retrieve all orders for the authenticated user
+      operationId: getUserOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-User-Id
+          in: header
+          required: true
+          description: User ID (injected by API Gateway)
+          schema:
+            type: integer
+            format: int64
+        - name: X-User-Role
+          in: header
+          description: User role (injected by API Gateway)
+          schema:
+            type: string
+            enum: [CUSTOMER, SELLER, ADMIN]
       responses:
         '200':
           description: Orders retrieved successfully
@@ -936,298 +691,116 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
 
-  /api/orders/user:
+  /api/orders/{orderId}:
     get:
       tags:
         - Orders
-      summary: Get user orders
-      description: Retrieve all orders for the authenticated user
-      operationId: getOrdersByUserId
-      parameters:
-        - name: X-User-Id
-          in: header
-          required: true
-          schema:
-            type: integer
-            format: int64
-          description: User ID from authentication context
-        - name: X-User-Role
-          in: header
-          required: false
-          schema:
-            type: string
-          description: User role from authentication context
-      responses:
-        '200':
-          description: User orders retrieved successfully
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Order'
-
-  /api/orders/compensate/{orderId}:
-    post:
-      tags:
-        - Orders
-      summary: Compensate order (Saga pattern)
-      description: |
-        Manually trigger compensation for a failed order to rollback inventory and payment.
-        
-        **Compensation Steps:**
-        1. Publishes refund request to Payment Service via Kafka
-        2. Publishes inventory release request to Inventory Service via Kafka
-        3. Updates order status to compensated state
-        4. Returns compensation result
-        
-        **Typical Use Cases:**
-        - Manual intervention for stuck orders
-        - Testing compensation flows
-        - Recovery from partial failures
-      operationId: compensateOrder
+      summary: Get order by ID
+      description: Retrieve a specific order. Users can only view their own orders unless they are admins.
+      operationId: getOrderById
+      security:
+        - bearerAuth: []
       parameters:
         - name: orderId
           in: path
           required: true
+          description: Order UUID
           schema:
             type: string
             format: uuid
-        - name: X-Compensation-Trigger
-          in: header
-          required: false
-          schema:
-            type: string
-          description: Source that triggered compensation
-      responses:
-        '200':
-          description: Compensation completed successfully
-          content:
-            application/json:
-              schema:
-                type: string
-        '500':
-          description: Compensation failed
-          content:
-            application/json:
-              schema:
-                type: string
-
-  # ============================================================================
-  # Inventory Endpoints (Inventory Service)
-  # ============================================================================
-  /api/inventory/create:
-    post:
-      tags:
-        - Inventory
-      summary: Create inventory record
-      description: |
-        Create a new inventory record for a product.
-        
-        **Authorization:**
-        - Seller: Can create inventory for their own products
-        - Internal Service: Product service creates inventory automatically when product is created
-      operationId: createInventory
-      parameters:
-        - name: X-User-Role
-          in: header
-          required: false
-          schema:
-            type: string
-          description: User role (must be SELLER if not internal service)
-        - name: X-Service-Name
-          in: header
-          required: false
-          schema:
-            type: string
-          description: Service name for internal calls (e.g., product-service)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InventoryRequest'
-            example:
-              productId: 123e4567-e89b-12d3-a456-426614174000
-              quantity: 100
-      responses:
-        '200':
-          description: Inventory created successfully
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Inventory'
-        '401':
-          description: Unauthorized - only sellers or internal services can create inventory
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/inventory/{productId}:
-    get:
-      tags:
-        - Inventory
-      summary: Get inventory by product ID
-      description: Retrieve inventory information for a specific product (public read-only)
-      operationId: getInventoryByProductId
-      security: []
-      parameters:
-        - name: productId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-          example: 123e4567-e89b-12d3-a456-426614174000
-      responses:
-        '200':
-          description: Inventory found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Inventory'
-        '404':
-          description: Inventory not found
-
-  /api/inventory/increase:
-    post:
-      tags:
-        - Inventory
-      summary: Increase inventory
-      description: |
-        Add stock to existing inventory.
-        
-        **Authorization:**
-        - Seller: Can increase stock for their own products
-        - Internal Service: Order/Product service can increase stock during compensation
-      operationId: increaseInventory
-      parameters:
         - name: X-User-Id
           in: header
-          required: false
+          required: true
+          description: User ID (injected by API Gateway)
           schema:
             type: integer
             format: int64
-          description: User ID (for seller validation)
         - name: X-User-Role
           in: header
-          required: false
+          description: User role (injected by API Gateway)
           schema:
             type: string
-          description: User role (must be SELLER if not internal service)
-        - name: X-Service-Name
-          in: header
-          required: false
-          schema:
-            type: string
-          description: Service name for internal calls (product-service, order-service)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InventoryRequest'
-            example:
-              productId: 123e4567-e89b-12d3-a456-426614174000
-              quantity: 50
+            enum: [CUSTOMER, SELLER, ADMIN]
       responses:
         '200':
-          description: Inventory increased successfully
+          description: Order retrieved successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Inventory'
+                $ref: '#/components/schemas/OrderResponse'
         '401':
-          description: Unauthorized - only sellers or internal services can increase stock
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Not authorized to view this order
+        '404':
+          description: Order not found
 
-  /api/inventory/reduce:
+  /api/orders/{orderId}/cancel:
     post:
       tags:
-        - Inventory
-      summary: Reduce inventory
+        - Orders
+      summary: Cancel an order
       description: |
-        Remove stock from existing inventory.
-        
-        **Authorization:** Internal service only (order-service via Kafka events)
-        
-        **Process:**
-        1. Receives reduce request via Kafka event from Order Service
-        2. Creates reservation record
-        3. Deducts quantity from available stock
-        4. Publishes success/failure response to Kafka
-        5. On failure: Returns insufficient stock error
-      operationId: reduceInventory
+        Cancel an existing order. This triggers compensation logic:
+        - Restore inventory
+        - Refund payment
+        - Cancel shipment
+      operationId: cancelOrder
+      security:
+        - bearerAuth: []
       parameters:
-        - name: X-Service-Name
-          in: header
-          required: false
+        - name: orderId
+          in: path
+          required: true
+          description: Order UUID
           schema:
             type: string
-          description: Service name for internal calls (must be order-service)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/InventoryRequest'
+            format: uuid
+        - name: X-User-Id
+          in: header
+          required: true
+          description: User ID (injected by API Gateway)
+          schema:
+            type: integer
+            format: int64
       responses:
         '200':
-          description: Inventory reduced successfully
+          description: Order cancelled successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Inventory'
+                $ref: '#/components/schemas/Order'
         '400':
-          description: Insufficient stock or invalid request
+          description: Order cannot be cancelled
           content:
             application/json:
               schema:
                 type: string
         '401':
-          description: Unauthorized - only internal services can reduce stock
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Order not found
 
-  # ============================================================================
-  # Payment Endpoints (Payment Service)
-  # ============================================================================
-  /api/payments/initiate:
+  /api/payments:
     post:
       tags:
-        - Payment
+        - Payments
       summary: Initiate payment
       description: |
-        Create a new payment request with idempotency support.
-        
-        **Idempotency:**
-        - Accepts optional Idempotency-Key header
-        - If not provided, generates UUID automatically
-        - Prevents duplicate payments for same order
-        - Returns existing payment if key matches
-        
-        **Process:**
-        1. Checks for existing payment with same idempotency key
-        2. Creates new payment record with PENDING status
-        3. Returns payment details
-        4. Actual processing triggered by Kafka event from Order Service
+        Process a payment for an order. Supports idempotency.
+        Typically called internally by Order Service via Kafka events.
       operationId: initiatePayment
+      security:
+        - bearerAuth: []
       parameters:
         - name: Idempotency-Key
           in: header
-          required: false
+          description: Idempotency key (defaults to {orderId}-payment if not provided)
           schema:
             type: string
-            format: uuid
-          description: Idempotency key to prevent duplicate payments (auto-generated if not provided)
-          example: 550e8400-e29b-41d4-a716-446655440000
       requestBody:
         required: true
         content:
@@ -1237,71 +810,39 @@ paths:
             example:
               orderId: 123e4567-e89b-12d3-a456-426614174000
               userId: 1
-              amount: 1999.98
+              amount: 299.98
+              currency: USD
+              paymentMethod: CREDIT_CARD
       responses:
         '200':
           description: Payment initiated successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Payment'
-
-  /api/payments/process/{orderId}:
-    post:
-      tags:
-        - Payment
-      summary: Process payment
-      description: |
-        Process payment for an order (mock implementation for testing).
-        
-        **Mock Behavior:**
-        - `success=true`: Simulates successful payment
-        - `success=false`: Simulates payment failure
-        - Updates payment status accordingly
-        - Publishes result to Kafka for Order Service
-        
-        **Note:** In production, this would integrate with real payment gateways (Stripe, PayPal, etc.)
-      operationId: processPayment
-      parameters:
-        - name: orderId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: success
-          in: query
-          required: true
-          schema:
-            type: boolean
-          description: Payment success status (true for success, false for failure)
-          example: true
-      responses:
-        '200':
-          description: Payment processed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Payment'
+                $ref: '#/components/schemas/PaymentRequest'
+        '400':
+          description: Invalid payment request
 
   /api/payments/{orderId}:
     get:
       tags:
-        - Payment
+        - Payments
       summary: Get payment status
-      description: Retrieve payment status for an order
+      description: Retrieve payment information for a specific order
       operationId: getPaymentStatus
+      security:
+        - bearerAuth: []
       parameters:
         - name: orderId
           in: path
           required: true
+          description: Order UUID
           schema:
             type: string
             format: uuid
-          example: 123e4567-e89b-12d3-a456-426614174000
       responses:
         '200':
-          description: Payment status retrieved
+          description: Payment information retrieved
           content:
             application/json:
               schema:
@@ -1309,44 +850,132 @@ paths:
         '404':
           description: Payment not found
 
-  /api/payments/cancel/{orderId}:
+  /api/payments/webhook:
     post:
       tags:
-        - Payment
-      summary: Cancel payment (Saga compensation)
+        - Payments
+      summary: Payment gateway webhook
       description: |
-        Cancel a payment as part of order compensation in Saga pattern.
-        
-        **Compensation Process:**
-        1. Receives refund request via Kafka from Order Service
-        2. Updates payment status to CANCELLED
-        3. In production: Initiates refund with payment gateway
-        4. Publishes compensation result to Kafka
-        5. Returns updated payment record
-        
-        **Triggers:**
-        - Inventory reservation fails
-        - Order cancelled by user
-        - System error during order processing
-      operationId: cancelPayment
+        Webhook endpoint for payment gateway callbacks.
+        Processes payment status updates and publishes events to Kafka.
+      operationId: handlePaymentWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhook'
+            example:
+              transactionId: txn_1234567890
+              orderId: 123e4567-e89b-12d3-a456-426614174000
+              status: SUCCESS
+              amount: 299.98
+              currency: USD
+      responses:
+        '200':
+          description: Webhook processed successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                example: Webhook received
+
+  /api/inventory/{productId}:
+    get:
+      tags:
+        - Inventory
+      summary: Get inventory for product
+      description: Retrieve current stock level for a specific product
+      operationId: getInventory
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
-        - name: orderId
+        - name: productId
           in: path
           required: true
+          description: Product UUID
           schema:
             type: string
             format: uuid
       responses:
         '200':
-          description: Payment cancelled successfully
+          description: Inventory retrieved successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Payment'
+                $ref: '#/components/schemas/InventoryRequest'
+        '404':
+          description: Inventory not found
 
-  # ============================================================================
-  # Shipping Endpoints (Shipping Service)
-  # ============================================================================
+  /api/inventory:
+    post:
+      tags:
+        - Inventory
+      summary: Update inventory
+      description: |
+        Create or update inventory for a product.
+        - Positive quantity: Add stock
+        - Negative quantity: Reduce stock
+        
+        Only accessible to SELLER role or internal services.
+      operationId: updateInventory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-User-Role
+          in: header
+          description: Must be SELLER for manual updates
+          schema:
+            type: string
+            enum: [SELLER]
+        - name: X-User-Id
+          in: header
+          description: User ID (injected by API Gateway)
+          schema:
+            type: integer
+            format: int64
+        - name: X-Service-Name
+          in: header
+          description: Service name for internal calls
+          schema:
+            type: string
+            enum: [product-service, order-service]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryRequest'
+            examples:
+              addStock:
+                summary: Add stock
+                value:
+                  productId: 123e4567-e89b-12d3-a456-426614174000
+                  quantity: 100
+              reduceStock:
+                summary: Reduce stock
+                value:
+                  productId: 123e4567-e89b-12d3-a456-426614174000
+                  quantity: -5
+      responses:
+        '200':
+          description: Inventory updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inventory'
+        '400':
+          description: Invalid request or insufficient stock
+          content:
+            application/json:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Only sellers or internal services can update inventory
+
   /api/shipping:
     post:
       tags:
@@ -1354,34 +983,31 @@ paths:
       summary: Create shipment
       description: |
         Create a new shipment for an order.
-        
-        **Process:**
-        1. Receives shipping request via Kafka from Order Service
-        2. Generates tracking number
-        3. Creates shipment record with CREATED status
-        4. Publishes shipment created event to Kafka
-        5. Returns shipment details
+        Typically called internally by Order Service via Kafka events.
       operationId: createShipment
+      security:
+        - bearerAuth: []
       parameters:
         - name: orderId
           in: query
           required: true
+          description: Order UUID
           schema:
             type: string
             format: uuid
-        - name: X-User-Id
-          in: header
-          required: true
-          schema:
-            type: integer
-            format: int64
-          description: User ID from authentication context
         - name: address
           in: query
           required: true
+          description: Shipping address
           schema:
             type: string
-          example: 123 Main St, City, State 12345
+        - name: X-User-Id
+          in: header
+          required: true
+          description: User ID (injected by API Gateway)
+          schema:
+            type: integer
+            format: int64
       responses:
         '200':
           description: Shipment created successfully
@@ -1395,18 +1021,21 @@ paths:
       tags:
         - Shipping
       summary: Get shipment by order ID
-      description: Retrieve shipment information for an order
-      operationId: getShipmentByOrderId
+      description: Retrieve shipment information for a specific order
+      operationId: getShipment
+      security:
+        - bearerAuth: []
       parameters:
         - name: orderId
           in: path
           required: true
+          description: Order UUID
           schema:
             type: string
             format: uuid
       responses:
         '200':
-          description: Shipment found
+          description: Shipment retrieved successfully
           content:
             application/json:
               schema:
@@ -1419,127 +1048,78 @@ paths:
       tags:
         - Shipping
       summary: Update shipment status
-      description: |
-        Update the status of a shipment.
-        
-        **Status Transitions:**
-        - CREATED → IN_TRANSIT
-        - IN_TRANSIT → DELIVERED
+      description: Update the status of a shipment (e.g., PENDING, SHIPPED, DELIVERED)
       operationId: updateShipmentStatus
+      security:
+        - bearerAuth: []
       parameters:
         - name: shipmentId
           in: path
           required: true
+          description: Shipment UUID
           schema:
             type: string
             format: uuid
         - name: status
           in: query
           required: true
+          description: New shipment status
           schema:
             type: string
-            enum: [CREATED, IN_TRANSIT, DELIVERED]
-          example: IN_TRANSIT
+            enum: [PENDING, SHIPPED, IN_TRANSIT, DELIVERED, CANCELLED]
       responses:
         '200':
-          description: Shipment status updated
+          description: Shipment status updated successfully
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Shipment'
 
-  # ============================================================================
-  # Notification Endpoints (Notification Service)
-  # ============================================================================
-  /api/notifications/send:
-    post:
-      tags:
-        - Notifications
-      summary: Send notification
-      description: |
-        Send a notification to a user.
-        
-        **Channels:**
-        - EMAIL: Email notification (mock)
-        - SMS: SMS notification (mock)
-        - IN_APP: In-app notification (stored in database)
-        
-        **Use Cases:**
-        - Order confirmation
-        - Payment success/failure
-        - Shipment updates
-        - Inventory alerts
-      operationId: sendNotification
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NotificationRequest'
-            example:
-              userId: 1
-              message: Your order has been confirmed and will be shipped soon
-              type: IN_APP
-      responses:
-        '200':
-          description: Notification sent successfully
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Notification'
-
-  /api/notifications:
-    get:
-      tags:
-        - Notifications
-      summary: Get user notifications
-      description: Retrieve all notifications for the authenticated user
-      operationId: getUserNotifications
-      parameters:
-        - name: X-User-Id
-          in: header
-          required: true
-          schema:
-            type: integer
-            format: int64
-          description: User ID from authentication context
-      responses:
-        '200':
-          description: Notifications retrieved successfully
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Notification'
-
 components:
   securitySchemes:
-    BearerAuth:
+    bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
       description: |
         JWT token obtained from /api/auth/login endpoint.
-        
-        **Format:** Bearer <token>
-        
-        **Token Payload:**
-        - sub: username
-        - userId: User ID
-        - role: User role (CUSTOMER, SELLER, ADMIN)
-        - exp: Expiration timestamp
-        - iat: Issued at timestamp
-        
-        **Example:**
-        ```
-        Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-        ```
+        Include as: Authorization: Bearer {token}
 
   schemas:
-    # ============================================================================
-    # Authentication Schemas
-    # ============================================================================
+    # Authentication & User Schemas
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+        - name
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          example: johndoe
+        email:
+          type: string
+          format: email
+          example: john@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: SecurePass123!
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: John Doe
+        role:
+          type: string
+          enum: [CUSTOMER, SELLER]
+          default: CUSTOMER
+          example: CUSTOMER
+
     LoginRequest:
       type: object
       required:
@@ -1548,71 +1128,27 @@ components:
       properties:
         username:
           type: string
-          minLength: 3
-          maxLength: 50
-          example: john_doe
+          example: johndoe
         password:
           type: string
           format: password
-          minLength: 6
-          example: password123
+          example: SecurePass123!
 
     LoginResponse:
       type: object
       properties:
         token:
           type: string
-          description: JWT authentication token (expires in 24 hours)
+          description: JWT access token
           example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         expiresAt:
-          type: string
-          format: date-time
-          description: Token expiration timestamp
-          example: "2025-01-14T10:00:00"
+          type: integer
+          format: int64
+          description: Token expiration timestamp in milliseconds
+          example: 1732715400000
         user:
           $ref: '#/components/schemas/UserDTO'
 
-    UserRegistration:
-      type: object
-      required:
-        - username
-        - password
-        - email
-        - role
-      properties:
-        name:
-          type: string
-          maxLength: 100
-          example: John Doe
-        username:
-          type: string
-          minLength: 3
-          maxLength: 50
-          pattern: ^[a-zA-Z0-9_]+$
-          example: john_doe
-        password:
-          type: string
-          format: password
-          minLength: 6
-          example: password123
-        email:
-          type: string
-          format: email
-          maxLength: 100
-          example: john@example.com
-        role:
-          type: string
-          enum: [ADMIN, SELLER, CUSTOMER]
-          description: |
-            User role:
-            - CUSTOMER: Can browse and purchase products
-            - SELLER: Can create and manage products
-            - ADMIN: Full system access
-          example: CUSTOMER
-
-    # ============================================================================
-    # User Schemas
-    # ============================================================================
     UserDTO:
       type: object
       properties:
@@ -1620,49 +1156,88 @@ components:
           type: integer
           format: int64
           example: 1
-        name:
-          type: string
-          example: John Doe
         username:
           type: string
-          example: john_doe
+          example: johndoe
         email:
           type: string
           format: email
           example: john@example.com
+        name:
+          type: string
+          example: John Doe
         role:
           type: string
-          enum: [ADMIN, SELLER, CUSTOMER]
+          enum: [CUSTOMER, SELLER, ADMIN]
           example: CUSTOMER
+        active:
+          type: boolean
+          example: true
         createdAt:
           type: string
           format: date-time
-          example: "2025-01-13T10:00:00"
+          example: 2024-11-27T12:00:00Z
         updatedAt:
           type: string
           format: date-time
-          example: "2025-01-13T10:00:00"
+          example: 2024-11-27T12:00:00Z
 
-    UserUpdate:
+    UserUpdateRequest:
       type: object
       properties:
         name:
           type: string
-          maxLength: 100
-          example: John Doe Updated
+          example: John Updated Doe
         email:
           type: string
           format: email
-          example: john.updated@example.com
+          example: johnupdated@example.com
         password:
           type: string
           format: password
-          minLength: 6
-          description: New password (optional, only if changing password)
+          description: New password (optional)
 
-    # ============================================================================
     # Product Schemas
-    # ============================================================================
+    CreateProductRequest:
+      type: object
+      required:
+        - name
+        - description
+        - category
+        - price
+        - currency
+        - sku
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+          example: Wireless Bluetooth Headphones
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+          example: Premium noise-cancelling headphones with 30-hour battery life
+        category:
+          type: string
+          example: Electronics
+        price:
+          type: number
+          format: double
+          minimum: 0.01
+          example: 149.99
+        currency:
+          type: string
+          enum: [USD, EUR, GBP, INR]
+          example: USD
+        sku:
+          type: string
+          example: WBH-001
+        imageUrl:
+          type: string
+          format: uri
+          example: https://example.com/images/headphones.jpg
+
     Product:
       type: object
       properties:
@@ -1672,37 +1247,34 @@ components:
           example: 123e4567-e89b-12d3-a456-426614174000
         name:
           type: string
-          example: MacBook Pro 16"
+          example: Wireless Bluetooth Headphones
         description:
           type: string
-          example: Apple M3 Pro, 36GB RAM, 1TB SSD
+          example: Premium noise-cancelling headphones
         category:
           type: string
-          example: Laptops
+          example: Electronics
         price:
           type: number
           format: double
-          minimum: 0
-          example: 2499.00
+          example: 149.99
         currency:
           type: string
-          pattern: ^[A-Z]{3}$
           example: USD
         sku:
           type: string
-          example: MBP-M3-36-1TB
+          example: WBH-001
+        imageUrl:
+          type: string
+          example: https://example.com/images/headphones.jpg
         sellerId:
           type: integer
           format: int64
-          example: 1
-        imageUrl:
-          type: string
-          format: uri
-          example: https://example.com/images/mbp.jpg
+          example: 2
         status:
           type: string
-          enum: [ACTIVE, INACTIVE, OUT_OF_STOCK]
-          example: ACTIVE
+          enum: [AVAILABLE, OUT_OF_STOCK, DISCONTINUED]
+          example: AVAILABLE
         createdAt:
           type: string
           format: date-time
@@ -1710,168 +1282,154 @@ components:
           type: string
           format: date-time
 
-    ProductCreate:
-      type: object
-      required:
-        - name
-        - price
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-          example: MacBook Pro 16"
-        description:
-          type: string
-          maxLength: 2000
-          example: High-performance laptop with M3 Pro chip
-        category:
-          type: string
-          maxLength: 100
-          example: Laptops
-        price:
-          type: number
-          format: double
-          minimum: 0
-          example: 2499.00
-        currency:
-          type: string
-          pattern: ^[A-Z]{3}$
-          default: USD
-          example: USD
-        sku:
-          type: string
-          maxLength: 50
-          example: MBP-M3-36-1TB
-        imageUrl:
-          type: string
-          format: uri
-          example: https://example.com/images/mbp.jpg
-        status:
-          type: string
-          enum: [ACTIVE, INACTIVE, OUT_OF_STOCK]
-          default: ACTIVE
-          example: ACTIVE
-
-    ProductUpdate:
-      type: object
-      properties:
-        name:
-          type: string
-        description:
-          type: string
-        category:
-          type: string
-        price:
-          type: number
-          format: double
-          minimum: 0
-        currency:
-          type: string
-        sku:
-          type: string
-        imageUrl:
-          type: string
-        status:
-          type: string
-          enum: [ACTIVE, INACTIVE, OUT_OF_STOCK]
-
-    # ============================================================================
-    # Cart Schemas
-    # ============================================================================
-    Cart:
+    ProductResponse:
       type: object
       properties:
         id:
-          type: integer
-          format: int64
-        userId:
-          type: integer
-          format: int64
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/CartItem'
-        totalAmount:
-          type: number
-          format: double
-          description: Calculated total of all items
-
-    CartItem:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        productId:
           type: string
           format: uuid
-        quantity:
-          type: integer
-          minimum: 1
-          example: 2
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
         price:
           type: number
           format: double
-          example: 999.99
-        subtotal:
-          type: number
-          format: double
-          description: quantity * price
+        currency:
+          type: string
+        sku:
+          type: string
+        imageUrl:
+          type: string
+        sellerId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [AVAILABLE, OUT_OF_STOCK, DISCONTINUED]
 
-    CartItemInput:
+    # Cart Schemas
+    UpdateCartItemRequest:
       type: object
       required:
         - productId
         - quantity
-        - price
       properties:
         productId:
           type: string
           format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
         quantity:
           type: integer
-          minimum: 1
+          description: Positive to add/update, negative to remove
           example: 2
-        price:
-          type: number
-          format: double
-          minimum: 0
-          example: 999.99
 
-    CartDTO:
+    Cart:
       type: object
       properties:
         userId:
           type: integer
           format: int64
+          example: 1
         items:
           type: array
           items:
-            $ref: '#/components/schemas/CartItemDTO'
+            $ref: '#/components/schemas/CartItem'
 
-    CartItemDTO:
+    CartItem:
       type: object
       properties:
         productId:
           type: string
           format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
         quantity:
           type: integer
+          example: 2
         price:
           type: number
           format: double
+          example: 149.99
 
-    # ============================================================================
     # Order Schemas
-    # ============================================================================
+    CreateOrderRequest:
+      type: object
+      properties:
+        shippingAddress:
+          type: string
+          example: 123 Main St, Springfield, IL 62701
+        paymentMethod:
+          type: string
+          enum: [CREDIT_CARD, DEBIT_CARD, UPI, NET_BANKING]
+          example: CREDIT_CARD
+
     Order:
       type: object
       properties:
         id:
           type: string
           format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
         userId:
+          type: integer
+          format: int64
+          example: 1
+        totalPrice:
+          type: number
+          format: double
+          example: 299.98
+        status:
+          type: string
+          enum: [PLACED, PAYMENT_PENDING, PAYMENT_FAILED, CONFIRMED, SHIPPED, DELIVERED, CANCELLED, FAILED, OUT_OF_STOCK]
+          example: PLACED
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        idempotencyKey:
+          type: string
+          example: order-123-456
+        checkoutBatchId:
+          type: string
+          example: batch-789
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrderResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: integer
+          format: int64
+        totalPrice:
+          type: number
+          format: double
+        status:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrderItem:
+      type: object
+      properties:
+        id:
           type: integer
           format: int64
         productId:
@@ -1879,62 +1437,106 @@ components:
           format: uuid
         quantity:
           type: integer
-          example: 2
-        totalPrice:
+        price:
           type: number
           format: double
-          example: 1999.98
+
+    # Payment Schemas
+    PaymentRequest:
+      type: object
+      required:
+        - orderId
+        - userId
+        - amount
+        - currency
+        - paymentMethod
+      properties:
+        orderId:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+        userId:
+          type: integer
+          format: int64
+          example: 1
+        amount:
+          type: number
+          format: double
+          example: 299.98
+        currency:
+          type: string
+          example: USD
+        paymentMethod:
+          type: string
+          enum: [CREDIT_CARD, DEBIT_CARD, UPI, NET_BANKING]
+          example: CREDIT_CARD
         status:
           type: string
-          example: PLACED
-          description: |
-            Order status values:
-            - PLACED: Initial state after order creation
-            - INVENTORY_RESERVED: Stock successfully reserved
-            - PAYMENT_PENDING: Awaiting payment confirmation
-            - PAYMENT_SUCCESS: Payment completed successfully
-            - CONFIRMED: Order fully confirmed (inventory + payment)
-            - SHIPPED: Shipment created and in transit
-            - DELIVERED: Order delivered to customer
-            - FAILED: Order failed due to system error
-            - OUT_OF_STOCK: Insufficient inventory
-            - CANCELLED_PAYMENT_FAILED: Payment failed, inventory released
-            - CANCELLED_BY_USER: User cancelled the order
-        checkoutBatchId:
-          type: string
-          format: uuid
-          description: Groups all product orders from one cart checkout
-        correlationId:
-          type: string
-          format: uuid
-          description: Used for Saga orchestration tracking
-        createdAt:
-          type: string
-          format: date-time
+          enum: [PENDING, SUCCESS, FAILED]
+          example: PENDING
 
-    # ============================================================================
-    # Inventory Schemas
-    # ============================================================================
-    Inventory:
+    Payment:
       type: object
       properties:
         id:
+          type: integer
+          format: int64
+        orderId:
           type: string
           format: uuid
-        productId:
+        userId:
+          type: integer
+          format: int64
+        amount:
+          type: number
+          format: double
+        currency:
           type: string
-          format: uuid
-        quantity:
-          type: integer
-          minimum: 0
-          example: 100
-          description: Available stock quantity
-        reserved:
-          type: integer
-          minimum: 0
-          example: 5
-          description: Quantity reserved for pending orders
+        paymentMethod:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SUCCESS, FAILED]
+        transactionId:
+          type: string
+        idempotencyKey:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
+    PaymentWebhook:
+      type: object
+      required:
+        - transactionId
+        - orderId
+        - status
+        - amount
+        - currency
+      properties:
+        transactionId:
+          type: string
+          example: txn_1234567890
+        orderId:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+          example: SUCCESS
+        amount:
+          type: number
+          format: double
+          example: 299.98
+        currency:
+          type: string
+          example: USD
+
+    # Inventory Schemas
     InventoryRequest:
       type: object
       required:
@@ -1944,74 +1546,35 @@ components:
         productId:
           type: string
           format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
         quantity:
           type: integer
-          minimum: 0
-          example: 50
+          description: Positive to add, negative to reduce
+          example: 100
 
-    # ============================================================================
-    # Payment Schemas
-    # ============================================================================
-    Payment:
+    Inventory:
       type: object
       properties:
         id:
-          type: string
-          format: uuid
-        orderId:
-          type: string
-          format: uuid
-        userId:
           type: integer
           format: int64
-        amount:
-          type: number
-          format: double
-          example: 1999.98
-        status:
-          type: string
-          enum: [PENDING, SUCCESS, FAILED, CANCELLED]
-          example: PENDING
-          description: |
-            Payment status:
-            - PENDING: Payment initiated, awaiting processing
-            - SUCCESS: Payment completed successfully
-            - FAILED: Payment failed (invalid card, insufficient funds, etc.)
-            - CANCELLED: Payment cancelled (Saga compensation)
-        transactionId:
-          type: string
-          example: TXN-123456789
-          description: Unique transaction identifier
-        idempotencyKey:
+        productId:
           type: string
           format: uuid
-          description: Key to prevent duplicate payments
-        timestamp:
+        quantity:
+          type: integer
+        reservedQuantity:
+          type: integer
+        availableQuantity:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
           type: string
           format: date-time
 
-    PaymentRequest:
-      type: object
-      required:
-        - orderId
-        - userId
-        - amount
-      properties:
-        orderId:
-          type: string
-          format: uuid
-        userId:
-          type: integer
-          format: int64
-        amount:
-          type: number
-          format: double
-          minimum: 0
-          example: 1999.98
-
-    # ============================================================================
     # Shipping Schemas
-    # ============================================================================
     Shipment:
       type: object
       properties:
@@ -2026,100 +1589,120 @@ components:
           format: int64
         address:
           type: string
-          example: 123 Main St, City, State 12345
         trackingNumber:
           type: string
-          example: TRACK-1234567890
-          description: Unique tracking identifier
         status:
           type: string
-          enum: [CREATED, IN_TRANSIT, DELIVERED]
-          example: CREATED
-          description: |
-            Shipment status:
-            - CREATED: Shipment created, not yet picked up
-            - IN_TRANSIT: Package in transit to destination
-            - DELIVERED: Package delivered successfully
+          enum: [PENDING, SHIPPED, IN_TRANSIT, DELIVERED, CANCELLED]
+        estimatedDeliveryDate:
+          type: string
+          format: date-time
         createdAt:
           type: string
           format: date-time
-
-    # ============================================================================
-    # Notification Schemas
-    # ============================================================================
-    Notification:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        userId:
-          type: integer
-          format: int64
-        message:
-          type: string
-          example: Your order has been confirmed and is being processed
-        type:
-          type: string
-          enum: [EMAIL, SMS, IN_APP]
-          example: IN_APP
-          description: |
-            Notification channel:
-            - EMAIL: Email notification (mock implementation)
-            - SMS: SMS notification (mock implementation)
-            - IN_APP: In-app notification (stored in database)
-        sent:
-          type: boolean
-          example: true
-          description: Whether notification was successfully sent
-        timestamp:
+        updatedAt:
           type: string
           format: date-time
 
-    NotificationRequest:
-      type: object
-      required:
-        - userId
-        - message
-      properties:
-        userId:
-          type: integer
-          format: int64
-        message:
-          type: string
-          minLength: 1
-          maxLength: 1000
-          example: Your order has been shipped
-        type:
-          type: string
-          enum: [EMAIL, SMS, IN_APP]
-          default: IN_APP
-          example: IN_APP
-
-    # ============================================================================
     # Error Schema
-    # ============================================================================
     Error:
       type: object
       properties:
+        error:
+          type: string
+          example: An error occurred
         message:
           type: string
-          example: An error occurred while processing your request
-        code:
-          type: string
-          example: INVALID_REQUEST
-          description: |
-            Error codes:
-            - INVALID_CREDENTIALS
-            - INVALID_REQUEST
-            - UNAUTHORIZED
-            - FORBIDDEN
-            - NOT_FOUND
-            - CONFLICT
-            - INTERNAL_ERROR
+          example: Detailed error message
         timestamp:
           type: string
           format: date-time
-        details:
-          type: object
-          description: Additional error details (optional)
+        path:
+          type: string
+          example: /api/products
+
+  responses:
+    UnauthorizedError:
+      description: Authentication required or token invalid/expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Unauthorized
+            message: Full authentication is required to access this resource
+
+# Event-Driven Architecture (Kafka Topics)
+# Note: These are internal events and not exposed as REST endpoints
+x-kafka-topics:
+  order.inventory.reserve.request:
+    description: Order Service → Inventory Service to reserve stock
+    producer: Order Service
+    consumer: Inventory Service
+    payload:
+      orderId: UUID
+      productId: UUID
+      quantity: integer
+      userId: integer
+  
+  inventory.order.reserve.response:
+    description: Inventory Service → Order Service with reservation result
+    producer: Inventory Service
+    consumer: Order Service
+    payload:
+      orderId: UUID
+      status: string (SUCCESS/FAILED)
+      reservationId: UUID
+      message: string
+  
+  order.payment.request:
+    description: Order Service → Payment Service to process payment
+    producer: Order Service
+    consumer: Payment Service
+    payload:
+      orderId: UUID
+      amount: double
+      currency: string
+      userId: integer
+      paymentMethod: string
+  
+  payment.order.response:
+    description: Payment Service → Order Service with payment result
+    producer: Payment Service
+    consumer: Order Service
+    payload:
+      orderId: UUID
+      status: string (SUCCESS/FAILED)
+      transactionId: string
+      message: string
+  
+  order.shipping.request:
+    description: Order Service → Shipping Service to create shipment
+    producer: Order Service
+    consumer: Shipping Service
+    payload:
+      orderId: UUID
+      address: string
+      items: array
+      userId: integer
+  
+  shipping.order.response:
+    description: Shipping Service → Order Service with shipment result
+    producer: Shipping Service
+    consumer: Order Service
+    payload:
+      orderId: UUID
+      status: string
+      trackingNumber: string
+      estimatedDate: date-time
+  
+  order.notification.request:
+    description: Order Service → Notification Service to send notifications
+    producer: Order Service
+    consumer: Notification Service
+    payload:
+      orderId: UUID
+      userId: integer
+      type: string
+      templateId: string
+      data: object
