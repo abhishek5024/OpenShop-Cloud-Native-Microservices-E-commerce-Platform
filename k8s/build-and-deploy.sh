@@ -156,10 +156,26 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
     cd common-events
     
     print_status "Running Maven build for common-events..."
-    if ./mvnw clean install -DskipTests > /dev/null 2>&1; then
-        print_info "  ✓ Maven build successful"
+    # common-events doesn't have mvnw, use mvn directly
+    if command -v mvn &> /dev/null; then
+        BUILD_OUTPUT=$(mktemp)
+        if mvn clean install -DskipTests > "$BUILD_OUTPUT" 2>&1; then
+            print_info "  ✓ Maven build successful"
+            rm "$BUILD_OUTPUT"
+        else
+            print_error "  ✗ Maven build failed for common-events"
+            echo ""
+            print_warn "Build output:"
+            echo "----------------------------------------"
+            cat "$BUILD_OUTPUT"
+            echo "----------------------------------------"
+            rm "$BUILD_OUTPUT"
+            exit 1
+        fi
     else
-        print_error "  ✗ Maven build failed for common-events"
+        print_error "  ✗ Maven (mvn) command not found. Please install Maven."
+        print_info "On macOS: brew install maven"
+        print_info "On Ubuntu/Debian: sudo apt-get install maven"
         exit 1
     fi
     
@@ -178,10 +194,18 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
         
         # Build with Maven
         print_status "Running Maven build for $service..."
-        if ./mvnw clean package -DskipTests > /dev/null 2>&1; then
+        BUILD_OUTPUT=$(mktemp)
+        if ./mvnw clean package -DskipTests > "$BUILD_OUTPUT" 2>&1; then
             print_info "  ✓ Maven build successful"
+            rm "$BUILD_OUTPUT"
         else
             print_error "  ✗ Maven build failed for $service"
+            echo ""
+            print_warn "Build output:"
+            echo "----------------------------------------"
+            tail -100 "$BUILD_OUTPUT"
+            echo "----------------------------------------"
+            rm "$BUILD_OUTPUT"
             exit 1
         fi
         
@@ -195,10 +219,18 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
             image_name="${service/service/}-service:latest"
         fi
         
-        if docker build -t "$image_name" . > /dev/null 2>&1; then
+        BUILD_OUTPUT=$(mktemp)
+        if docker build -t "$image_name" . > "$BUILD_OUTPUT" 2>&1; then
             print_info "  ✓ Docker image built: $image_name"
+            rm "$BUILD_OUTPUT"
         else
             print_error "  ✗ Docker build failed for $service"
+            echo ""
+            print_warn "Docker build output:"
+            echo "----------------------------------------"
+            tail -100 "$BUILD_OUTPUT"
+            echo "----------------------------------------"
+            rm "$BUILD_OUTPUT"
             exit 1
         fi
         
@@ -224,10 +256,18 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
     
     # Build Docker image
     print_status "Building Docker image for UI..."
-    if docker build -t openshop-ui:latest . > /dev/null 2>&1; then
+    BUILD_OUTPUT=$(mktemp)
+    if docker build -t openshop-ui:latest . > "$BUILD_OUTPUT" 2>&1; then
         print_info "  ✓ Docker image built: openshop-ui:latest"
+        rm "$BUILD_OUTPUT"
     else
         print_error "  ✗ Docker build failed for UI"
+        echo ""
+        print_warn "Docker build output:"
+        echo "----------------------------------------"
+        cat "$BUILD_OUTPUT"
+        echo "----------------------------------------"
+        rm "$BUILD_OUTPUT"
         exit 1
     fi
     
@@ -290,10 +330,10 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" || "$START_STEP" == "na
     echo ""
     print_info "Waiting for Kafka cluster to be ready..."
     # Wait for Kafka broker pod
-    wait_for_pod "strimzi.io/cluster=openshop-kafka,strimzi.io/kind=Kafka,strimzi.io/name=openshop-kafka-broker" "Kafka Broker" 300
+    wait_for_pod "strimzi.io/cluster=openshop-kafka,strimzi.io/pool-name=broker" "Kafka Broker" 300
     
     # Wait for Entity Operator
-    wait_for_pod "strimzi.io/cluster=openshop-kafka,strimzi.io/kind=Kafka,strimzi.io/name=openshop-kafka-entity-operator" "Kafka Entity Operator" 180
+    wait_for_pod "app.kubernetes.io/name=entity-operator,strimzi.io/cluster=openshop-kafka" "Kafka Entity Operator" 180
     
     # Wait for Kafka resource to be ready
     print_info "Waiting for Kafka cluster resource to be ready..."

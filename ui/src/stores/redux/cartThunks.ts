@@ -90,9 +90,9 @@ export const updateCartQuantity = createAsyncThunk<
   { rejectValue: string }
 >(
   'cart/updateQuantity',
-  async ({ itemId, productId, quantity }, { rejectWithValue }) => {
+  async ({productId, quantity }, { rejectWithValue }) => {
     try {
-      const cart = await updateQuantityApi(itemId, productId, quantity);
+      const cart = await updateQuantityApi(productId, quantity);
       return cart;
     } catch (error: any) {
       return rejectWithValue(

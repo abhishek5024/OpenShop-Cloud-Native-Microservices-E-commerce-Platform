@@ -164,8 +164,11 @@ export default function ProductFormPage() {
         if (inventoryData.quantityChange) {
           const quantity = parseInt(inventoryData.quantityChange);
           if (quantity > 0) {
-            await API.inventory.increaseStock(result.product.id,
-              quantity,
+            await API.inventory.updateInventory(
+              {
+                productId: result.product.id,
+                quantity: quantity,
+              }
             );
           }
         }

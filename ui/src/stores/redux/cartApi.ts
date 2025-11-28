@@ -66,7 +66,6 @@ export const removeFromCartApi = async (
  * @param newQuantity - New quantity
  */
 export const updateQuantityApi = async (
-  itemId: number,
   productId: string,
   newQuantity: number
 ): Promise<Cart> => {

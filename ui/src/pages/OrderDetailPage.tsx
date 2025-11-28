@@ -85,7 +85,7 @@ export default function OrderDetailPage() {
 
     try {
       setCancelling(true);
-      await API.orders.updateStatus(orderId, 'CANCELLED');
+      await API.orders.cancelOrder(orderId);
       updateOrderStatus(orderId, 'CANCELLED');
       setOrder((prev) => (prev ? { ...prev, status: 'CANCELLED' } : null));
       showSuccess('Order cancelled successfully');
