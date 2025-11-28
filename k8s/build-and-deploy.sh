@@ -151,6 +151,23 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
     print_step "Building all microservices and UI..."
     echo ""
 
+    # First, build common-events module (required by other services)
+    print_info "Building common-events (shared module)..."
+    cd common-events
+    
+    print_status "Running Maven build for common-events..."
+    if ./mvnw clean install -DskipTests > /dev/null 2>&1; then
+        print_info "  ✓ Maven build successful"
+    else
+        print_error "  ✗ Maven build failed for common-events"
+        exit 1
+    fi
+    
+    cd ..
+    print_info "✓ common-events completed!"
+    echo ""
+
+    # Now build the microservices
     services=("userservice" "productservice" "orderservice" "paymentservice" "cartservice" "inventoryservice" "shippingservice" "apigateway")
 
     for service in "${services[@]}"; do
