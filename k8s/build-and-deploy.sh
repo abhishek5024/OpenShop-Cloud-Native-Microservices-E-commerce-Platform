@@ -148,7 +148,7 @@ cd "$(dirname "$0")/.."
 
 # Build step
 if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
-    print_step "Building all microservices..."
+    print_step "Building all microservices and UI..."
     echo ""
 
     services=("userservice" "productservice" "orderservice" "paymentservice" "cartservice" "inventoryservice" "shippingservice" "apigateway")
@@ -193,8 +193,31 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
     done
 
     print_info "=========================================="
-    print_info "All services built successfully!"
+    print_info "All backend services built successfully!"
     print_info "=========================================="
+    echo ""
+
+    # Build UI
+    print_info "Building UI..."
+    cd ui
+    
+    # Copy k8s environment file for build
+    print_status "Preparing UI for Kubernetes deployment..."
+    cp .env.k8s .env
+    
+    # Build Docker image
+    print_status "Building Docker image for UI..."
+    if docker build -t openshop-ui:latest . > /dev/null 2>&1; then
+        print_info "  ✓ Docker image built: openshop-ui:latest"
+    else
+        print_error "  ✗ Docker build failed for UI"
+        exit 1
+    fi
+    
+    # Navigate back to project root
+    cd ..
+    
+    print_info "✓ UI build completed!"
     echo ""
 else
     print_info "Skipping build step (starting from: $START_STEP)"
@@ -309,8 +332,17 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" || "$START_STEP" == "na
     echo ""
     print_info "Waiting for microservices to start (30 seconds)..."
     sleep 30
+    
+    # Deploy UI
+    print_step "Deploying UI..."
+    kubectl apply -f 06-ui.yaml
+    
+    echo ""
+    print_info "Waiting for UI to be ready..."
+    wait_for_pod "app=openshop-ui" "OpenShop UI" 180
+    echo ""
 else
-    print_info "Skipping microservices deployment"
+    print_info "Skipping microservices and UI deployment"
     echo ""
 fi
 
@@ -337,19 +369,26 @@ print_info "=========================================="
 print_info "Deployment Complete!"
 print_info "=========================================="
 
-# Get API Gateway URL
-print_info "Getting API Gateway URL..."
+# Get API Gateway and UI URLs
+print_info "Getting service URLs..."
 GATEWAY_URL=$(minikube service api-gateway -n openshop --url 2>/dev/null || echo "Not ready yet")
+UI_URL=$(minikube service openshop-ui -n openshop --url 2>/dev/null || echo "Not ready yet")
 
 echo ""
 print_info "API Gateway URL: $GATEWAY_URL"
+print_info "UI URL: $UI_URL"
 echo ""
 print_info "=========================================="
 print_info "Useful Commands"
 print_info "=========================================="
 echo ""
+echo -e "${GREEN}Access OpenShop UI:${NC}"
+echo "  minikube service openshop-ui -n openshop"
+echo "  Or visit: $UI_URL"
+echo ""
 echo -e "${GREEN}Access API Gateway:${NC}"
 echo "  minikube service api-gateway -n openshop"
+echo "  Or visit: $GATEWAY_URL"
 echo ""
 echo -e "${GREEN}View logs for a specific service:${NC}"
 echo "  kubectl logs -n openshop -f deployment/<service-name>"
