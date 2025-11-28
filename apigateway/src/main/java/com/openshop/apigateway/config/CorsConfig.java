@@ -20,7 +20,13 @@ public class CorsConfig {
         
         // Allow specific origins (adjust based on your frontend URLs)
         corsConfig.setAllowedOriginPatterns(Arrays.asList(
-            "http://localhost:5173/"
+            "http://localhost:5173",
+            "http://localhost:5173/",
+            "http://localhost:*",
+            "http://openshop-ui:80",
+            "http://openshop-ui.openshop.svc.cluster.local:80",
+            "http://*.minikube.internal:*",
+            "http://*:30090"
         ));
         
         // Allow all HTTP methods
