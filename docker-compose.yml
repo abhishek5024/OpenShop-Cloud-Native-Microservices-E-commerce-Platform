@@ -124,26 +124,6 @@ services:
       retries: 5
     restart: unless-stopped
 
-  postgres-notification:
-    image: postgres:15-alpine
-    container_name: postgres-notification-db
-    environment:
-      POSTGRES_DB: notificationdb
-      POSTGRES_USER: openshop
-      POSTGRES_PASSWORD: openshop123
-    ports:
-      - "5438:5432"
-    volumes:
-      - postgres-notification-data:/var/lib/postgresql/data
-    networks:
-      - openshop-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U openshop -d notificationdb"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
   postgres-shipping:
     image: postgres:15-alpine
     container_name: postgres-shipping-db
@@ -199,6 +179,7 @@ services:
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
@@ -206,14 +187,16 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_LOG_RETENTION_HOURS: 168
       KAFKA_LOG_SEGMENT_BYTES: 1073741824
+      KAFKA_LOG4J_ROOT_LOGLEVEL: WARN
+      KAFKA_TOOLS_LOG4J_LOGLEVEL: ERROR
     networks:
       - openshop-network
     healthcheck:
-      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
-      interval: 10s
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 15s
       timeout: 10s
-      retries: 5
-      start_period: 40s
+      retries: 10
+      start_period: 60s
     restart: unless-stopped
     volumes:
       - kafka-data:/var/lib/kafka/data
@@ -409,33 +392,6 @@ services:
       start_period: 40s
     restart: unless-stopped
 
-  notification-service:
-    build:
-      context: ./notificationservice
-      dockerfile: Dockerfile
-    container_name: notification-service
-    ports:
-      - "8087:8087"
-    environment:
-      - SPRING_PROFILES_ACTIVE=default
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-notification:5432/notificationdb
-      - SPRING_DATASOURCE_USERNAME=openshop
-      - SPRING_DATASOURCE_PASSWORD=openshop123
-      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
-      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect
-    depends_on:
-      postgres-notification:
-        condition: service_healthy
-    networks:
-      - openshop-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8087/actuator/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 40s
-    restart: unless-stopped
-
   shipping-service:
     build:
       context: ./shippingservice
@@ -481,7 +437,6 @@ services:
       - CART_SERVICE_URL=http://cart-service:8085
       - INVENTORY_SERVICE_URL=http://inventory-service:8086
       - PAYMENT_SERVICE_URL=http://payment-service:8084
-      - NOTIFICATION_SERVICE_URL=http://notification-service:8087
       - SHIPPING_SERVICE_URL=http://shipping-service:8088
     depends_on:
       user-service:
@@ -495,8 +450,6 @@ services:
       inventory-service:
         condition: service_healthy
       payment-service:
-        condition: service_healthy
-      notification-service:
         condition: service_healthy
       shipping-service:
         condition: service_healthy
@@ -528,8 +481,6 @@ volumes:
     name: postgres-inventory-data
   postgres-payment-data:
     name: postgres-payment-data
-  postgres-notification-data:
-    name: postgres-notification-data
   postgres-shipping-data:
     name: postgres-shipping-data
   kafka-data:
