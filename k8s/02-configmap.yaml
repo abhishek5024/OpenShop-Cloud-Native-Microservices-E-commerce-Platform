@@ -17,11 +17,10 @@ data:
   PAYMENT_SERVICE_URL: "http://payment-service:8084"
   CART_SERVICE_URL: "http://cart-service:8085"
   INVENTORY_SERVICE_URL: "http://inventory-service:8086"
-  NOTIFICATION_SERVICE_URL: "http://notification-service:8087"
   SHIPPING_SERVICE_URL: "http://shipping-service:8088"
   
-  # Kafka configuration
-  SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  # Kafka configuration (Strimzi)
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: "openshop-kafka-kafka-bootstrap:9092"
   
   # Database hosts
   POSTGRES_USER_HOST: "postgres-user:5432"

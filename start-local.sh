@@ -191,8 +191,6 @@ main() {
     start_service "Cart Service" "cartservice" "8085"
     wait_for_service "Cart Service" "8085"
     
-    start_service "Notification Service" "notificationservice" "8087"
-    wait_for_service "Notification Service" "8087"
     
     start_service "Shipping Service" "shippingservice" "8088"
     wait_for_service "Shipping Service" "8088"

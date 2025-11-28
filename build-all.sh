@@ -65,7 +65,6 @@ services=(
     "paymentservice"
     "cartservice"
     "inventoryservice"
-    "notificationservice"
     "shippingservice"
     "apigateway"
 )

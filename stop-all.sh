@@ -59,7 +59,7 @@ stop_docker_services() {
                         echo ""
                         echo -e "${YELLOW}Stopping services (keeping PostgreSQL)...${NC}"
                         # Stop only service containers, not postgres
-                        docker-compose stop user-service product-service order-service cart-service inventory-service payment-service notification-service shipping-service api-gateway kafka zookeeper 2>/dev/null || true
+                        docker-compose stop user-service product-service order-service cart-service inventory-service payment-service shipping-service api-gateway kafka zookeeper 2>/dev/null || true
                         echo -e "${GREEN}✓ Services stopped (PostgreSQL still running)${NC}"
                         ;;
                     2)

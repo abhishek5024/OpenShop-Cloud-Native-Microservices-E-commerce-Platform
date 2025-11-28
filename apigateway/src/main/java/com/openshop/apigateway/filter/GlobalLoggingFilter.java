@@ -120,7 +120,6 @@ public class GlobalLoggingFilter implements GlobalFilter, Ordered {
         if (routeId.contains("inventory-service")) return "INVENTORY-SERVICE";
         if (routeId.contains("payment-service")) return "PAYMENT-SERVICE";
         if (routeId.contains("shipping-service")) return "SHIPPING-SERVICE";
-        if (routeId.contains("notification-service")) return "NOTIFICATION-SERVICE";
         
         return routeId.toUpperCase();
     }

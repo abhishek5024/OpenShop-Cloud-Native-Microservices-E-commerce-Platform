@@ -58,20 +58,6 @@ spec:
             configMapKeyRef:
               name: openshop-config
               key: SPRING_JPA_DATABASE_PLATFORM
-        livenessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8081
-          initialDelaySeconds: 60
-          periodSeconds: 10
-          timeoutSeconds: 5
-        readinessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8081
-          initialDelaySeconds: 30
-          periodSeconds: 5
-          timeoutSeconds: 3
         resources:
           requests:
             memory: "512Mi"
@@ -254,20 +240,6 @@ spec:
             configMapKeyRef:
               name: openshop-config
               key: SPRING_JPA_DATABASE_PLATFORM
-        livenessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8082
-          initialDelaySeconds: 60
-          periodSeconds: 10
-          timeoutSeconds: 5
-        readinessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8082
-          initialDelaySeconds: 30
-          periodSeconds: 5
-          timeoutSeconds: 3
         resources:
           requests:
             memory: "512Mi"
@@ -352,20 +324,6 @@ spec:
             configMapKeyRef:
               name: openshop-config
               key: SPRING_KAFKA_BOOTSTRAP_SERVERS
-        livenessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8084
-          initialDelaySeconds: 60
-          periodSeconds: 10
-          timeoutSeconds: 5
-        readinessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8084
-          initialDelaySeconds: 30
-          periodSeconds: 5
-          timeoutSeconds: 3
         resources:
           requests:
             memory: "512Mi"
@@ -601,99 +559,6 @@ spec:
   selector:
     app: cart-service
 ---
-# Notification Service
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: notification-service
-  namespace: openshop
-  labels:
-    app: notification-service
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: notification-service
-  template:
-    metadata:
-      labels:
-        app: notification-service
-    spec:
-      containers:
-      - name: notification-service
-        image: notification-service:latest
-        imagePullPolicy: Never
-        ports:
-        - containerPort: 8087
-        env:
-        - name: SERVER_PORT
-          value: "8087"
-        - name: SPRING_PROFILES_ACTIVE
-          valueFrom:
-            configMapKeyRef:
-              name: openshop-config
-              key: SPRING_PROFILES_ACTIVE
-        - name: SPRING_DATASOURCE_URL
-          value: "jdbc:postgresql://postgres-notification:5432/notificationdb"
-        - name: SPRING_DATASOURCE_USERNAME
-          valueFrom:
-            secretKeyRef:
-              name: postgres-credentials
-              key: username
-        - name: SPRING_DATASOURCE_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: postgres-credentials
-              key: password
-        - name: SPRING_JPA_HIBERNATE_DDL_AUTO
-          valueFrom:
-            configMapKeyRef:
-              name: openshop-config
-              key: SPRING_JPA_HIBERNATE_DDL_AUTO
-        - name: SPRING_JPA_DATABASE_PLATFORM
-          valueFrom:
-            configMapKeyRef:
-              name: openshop-config
-              key: SPRING_JPA_DATABASE_PLATFORM
-        livenessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8087
-          initialDelaySeconds: 60
-          periodSeconds: 10
-          timeoutSeconds: 5
-        readinessProbe:
-          httpGet:
-            path: /actuator/health
-            port: 8087
-          initialDelaySeconds: 30
-          periodSeconds: 5
-          timeoutSeconds: 3
-        resources:
-          requests:
-            memory: "512Mi"
-            cpu: "250m"
-          limits:
-            memory: "1Gi"
-            cpu: "500m"
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: notification-service
-  namespace: openshop
-  labels:
-    app: notification-service
-spec:
-  type: ClusterIP
-  ports:
-  - port: 8087
-    targetPort: 8087
-    protocol: TCP
-  selector:
-    app: notification-service
----
 # Shipping Service
 ---
 apiVersion: apps/v1
@@ -855,11 +720,6 @@ spec:
             configMapKeyRef:
               name: openshop-config
               key: PAYMENT_SERVICE_URL
-        - name: NOTIFICATION_SERVICE_URL
-          valueFrom:
-            configMapKeyRef:
-              name: openshop-config
-              key: NOTIFICATION_SERVICE_URL
         - name: SHIPPING_SERVICE_URL
           valueFrom:
             configMapKeyRef:

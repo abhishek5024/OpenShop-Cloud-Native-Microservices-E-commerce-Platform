@@ -114,16 +114,6 @@ spring:
               filters:
                 - JwtRequestFilter
 
-            # ---------------------------
-            # Notification Service
-            # ---------------------------
-            - id: notification-service
-              uri: ${NOTIFICATION_SERVICE_URL:http://notification-service:8087}
-              predicates:
-                - Path=/api/notifications/**
-              filters:
-                - JwtRequestFilter
-
 jwt:
   secret: q09hQkwBA5H1SKELTBwDSaKYsr5Jaep4d8PBXTjSGGk=
 

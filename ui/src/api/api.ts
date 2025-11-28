@@ -878,26 +878,6 @@ export const API = {
     },
   },
 
-  // ========================================
-  // NOTIFICATION APIs
-  // ========================================
-  notifications: {
-    /**
-     * Send Notification (ADMIN only)
-     */
-    send: async (notificationData: NotificationRequest): Promise<Notification> => {
-      const { data } = await client.post<Notification>('/api/notifications/send', notificationData);
-      return data;
-    },
-
-    /**
-     * Get User Notifications
-     */
-    getAll: async (): Promise<Notification[]> => {
-      const { data } = await client.get<Notification[]>('/api/notifications');
-      return data;
-    },
-  },
 };
 
 // ============================================================================

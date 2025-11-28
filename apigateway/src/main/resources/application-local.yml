@@ -101,12 +101,5 @@ spring:
             # ---------------------------
             # Notification Service
             # ---------------------------
-            - id: notification-service
-              uri: http://localhost:8087
-              predicates:
-                - Path=/api/notifications/**
-              filters:
-                - JwtRequestFilter
-
 jwt:
   secret: q09hQkwBA5H1SKELTBwDSaKYsr5Jaep4d8PBXTjSGGk=

@@ -130,10 +130,6 @@ public class JwtRequestFilter extends AbstractGatewayFilterFactory<JwtRequestFil
             // Write operations (POST/PUT) should be restricted at service level
             return true;
         }
-        if (path.startsWith("/api/notifications/")) {
-            // Allow customers to view their notifications, ADMIN for all
-            return role.equals("CUSTOMER") || role.equals("ADMIN");
-        }
         if (path.startsWith("/api/users/")) {
             return true; // Users can access their own profile, authorization at service level
         }
