@@ -219,8 +219,13 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
             image_name="${service/service/}-service:latest"
         fi
         
+        # Delete old Docker image if it exists
+        print_status "Removing old Docker image if exists: $image_name..."
+        docker rmi -f "$image_name" 2>/dev/null || true
+        print_info "  ✓ Old image removed (if existed)"
+        
         BUILD_OUTPUT=$(mktemp)
-        if docker build -t "$image_name" . > "$BUILD_OUTPUT" 2>&1; then
+        if docker build --no-cache -t "$image_name" . > "$BUILD_OUTPUT" 2>&1; then
             print_info "  ✓ Docker image built: $image_name"
             rm "$BUILD_OUTPUT"
         else
@@ -256,8 +261,14 @@ if [[ "$START_STEP" == "build" || "$START_STEP" == "all" ]]; then
     
     # Build Docker image
     print_status "Building Docker image for UI..."
+    
+    # Delete old Docker image if it exists
+    print_status "Removing old Docker image if exists: openshop-ui:latest..."
+    docker rmi -f openshop-ui:latest 2>/dev/null || true
+    print_info "  ✓ Old image removed (if existed)"
+    
     BUILD_OUTPUT=$(mktemp)
-    if docker build -t openshop-ui:latest . > "$BUILD_OUTPUT" 2>&1; then
+    if docker build --no-cache -t openshop-ui:latest . > "$BUILD_OUTPUT" 2>&1; then
         print_info "  ✓ Docker image built: openshop-ui:latest"
         rm "$BUILD_OUTPUT"
     else
@@ -426,14 +437,81 @@ print_info "=========================================="
 print_info "Deployment Complete!"
 print_info "=========================================="
 
-# Get API Gateway and UI URLs
-print_info "Getting service URLs..."
-GATEWAY_URL=$(minikube service api-gateway -n openshop --url 2>/dev/null || echo "Not ready yet")
-UI_URL=$(minikube service openshop-ui -n openshop --url 2>/dev/null || echo "Not ready yet")
+# Get service URLs (LoadBalancer type)
+print_info "Getting service URLs (LoadBalancer type)..."
+echo ""
+
+# Function to check if service is LoadBalancer type
+check_loadbalancer_service() {
+    local service_name=$1
+    local service_type=$(kubectl get svc $service_name -n openshop -o jsonpath='{.spec.type}' 2>/dev/null)
+    
+    if [ "$service_type" = "LoadBalancer" ]; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+# Check if services are LoadBalancer type
+if check_loadbalancer_service "api-gateway" && check_loadbalancer_service "openshop-ui"; then
+    print_info "Services configured as LoadBalancer type"
+    
+    # Check if minikube tunnel is running
+    print_status "Checking for external IPs..."
+    
+    GATEWAY_EXTERNAL_IP=$(kubectl get svc api-gateway -n openshop -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null)
+    UI_EXTERNAL_IP=$(kubectl get svc openshop-ui -n openshop -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null)
+    
+    if [ -n "$GATEWAY_EXTERNAL_IP" ] && [ -n "$UI_EXTERNAL_IP" ]; then
+        # External IPs are assigned (tunnel is running)
+        print_info "✓ External IPs assigned via minikube tunnel"
+        GATEWAY_URL="http://${GATEWAY_EXTERNAL_IP}:8080"
+        UI_URL="http://${UI_EXTERNAL_IP}"
+    else
+        # No external IPs (tunnel not running)
+        print_warn "⚠️  External IPs not assigned - minikube tunnel is required!"
+        GATEWAY_URL="<pending - start minikube tunnel>"
+        UI_URL="<pending - start minikube tunnel>"
+    fi
+else
+    # Fallback to NodePort logic (for backward compatibility)
+    print_info "Services using NodePort type"
+    
+    # Get Minikube IP
+    print_status "Getting Minikube IP address..."
+    MINIKUBE_IP=$(minikube ip 2>/dev/null)
+    
+    if [ -z "$MINIKUBE_IP" ]; then
+        print_warn "Could not get Minikube IP"
+        MINIKUBE_IP="<minikube-ip>"
+    fi
+    
+    print_info "Minikube IP: $MINIKUBE_IP"
+    
+    # Get NodePort values
+    GATEWAY_PORT=$(kubectl get svc api-gateway -n openshop -o jsonpath='{.spec.ports[0].nodePort}' 2>/dev/null)
+    UI_PORT=$(kubectl get svc openshop-ui -n openshop -o jsonpath='{.spec.ports[0].nodePort}' 2>/dev/null)
+    
+    if [ -n "$GATEWAY_PORT" ]; then
+        GATEWAY_URL="http://${MINIKUBE_IP}:${GATEWAY_PORT}"
+    else
+        GATEWAY_URL="Service not ready"
+    fi
+    
+    if [ -n "$UI_PORT" ]; then
+        UI_URL="http://${MINIKUBE_IP}:${UI_PORT}"
+    else
+        UI_URL="Service not ready"
+    fi
+fi
 
 echo ""
-print_info "API Gateway URL: $GATEWAY_URL"
-print_info "UI URL: $UI_URL"
+print_info "=========================================="
+print_info "Service Access Information:"
+print_info "=========================================="
+print_info "API Gateway: $GATEWAY_URL"
+print_info "UI: $UI_URL"
 echo ""
 print_info "=========================================="
 print_info "Useful Commands"
@@ -495,6 +573,64 @@ if [ "$NOT_RUNNING" -gt "0" ]; then
     echo ""
     print_info "To see logs of problematic pods:"
     kubectl get pods -n openshop --field-selector=status.phase!=Running --no-headers 2>/dev/null | awk '{print "  kubectl logs -n openshop " $1}'
+fi
+
+# Show LoadBalancer-specific instructions
+if check_loadbalancer_service "api-gateway" && check_loadbalancer_service "openshop-ui"; then
+    echo ""
+    print_info "=========================================="
+    print_info "🚨 IMPORTANT: LoadBalancer Configuration"
+    print_info "=========================================="
+    echo ""
+    
+    if [ -z "$GATEWAY_EXTERNAL_IP" ] || [ -z "$UI_EXTERNAL_IP" ]; then
+        print_warn "Services are configured as LoadBalancer type"
+        print_warn "External IPs are currently PENDING - tunnel required!"
+        echo ""
+        echo -e "${CYAN}Your services will be accessible at:${NC}"
+        echo -e "  ${GREEN}OpenShop UI:${NC}    http://<EXTERNAL-IP>:80"
+        echo -e "  ${GREEN}API Gateway:${NC}    http://<EXTERNAL-IP>:8080"
+        echo ""
+        echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+        echo -e "${RED}  ACTION REQUIRED: Start minikube tunnel${NC}"
+        echo -e "${RED}═══════════════════════════════════════════════════${NC}"
+        echo ""
+        print_info "Follow these steps:"
+        echo ""
+        echo -e "${YELLOW}  Step 1: Open a NEW terminal window${NC}"
+        echo ""
+        echo -e "${YELLOW}  Step 2: Run this command:${NC}"
+        echo -e "${GREEN}         sudo minikube tunnel${NC}"
+        echo ""
+        echo -e "${YELLOW}  Step 3: Enter your password when prompted${NC}"
+        echo ""
+        echo -e "${YELLOW}  Step 4: Keep that terminal window open${NC}"
+        echo ""
+        echo -e "${CYAN}Once the tunnel is running:${NC}"
+        echo ""
+        echo -e "  • External IPs will be automatically assigned"
+        echo -e "  • Services will be accessible via LoadBalancer IPs"
+        echo -e "  • Run ${GREEN}./k8s/access-services.sh${NC} to see the URLs"
+        echo ""
+        print_info "Manual check:"
+        echo "  kubectl get services -n openshop api-gateway openshop-ui"
+        echo ""
+        print_info "For detailed documentation, see: k8s/LOADBALANCER-SETUP.md"
+    else
+        print_info "✅ minikube tunnel is active!"
+        print_info "External IPs have been assigned"
+        echo ""
+        echo -e "${CYAN}Your services are now accessible at:${NC}"
+        echo ""
+        echo -e "  ${GREEN}OpenShop UI:${NC}    $UI_URL"
+        echo -e "  ${GREEN}API Gateway:${NC}    $GATEWAY_URL"
+        echo ""
+        print_info "Quick access check:"
+        echo -e "  ${GREEN}./k8s/access-services.sh${NC}"
+        echo ""
+        print_info "Open UI in browser:"
+        echo -e "  ${GREEN}open $UI_URL${NC}"
+    fi
 fi
 
 echo ""

@@ -56,11 +56,10 @@ metadata:
   labels:
     app: openshop-ui
 spec:
-  type: NodePort
+  type: LoadBalancer
   ports:
   - port: 80
     targetPort: 80
-    nodePort: 30090
     protocol: TCP
     name: http
   selector:
