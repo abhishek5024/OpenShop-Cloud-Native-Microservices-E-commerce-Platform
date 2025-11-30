@@ -18,7 +18,19 @@ public class CorsConfig {
         // Allow credentials (cookies, authorization headers, etc.)
         corsConfig.setAllowCredentials(true);
         
-        // Allow specific origins (adjust based on your frontend URLs)
+        // FIXED: Add exact origins for credential mode (required when allowCredentials = true)
+        // Exact origins are required by browsers when credentials are enabled
+        corsConfig.setAllowedOrigins(Arrays.asList(
+            "http://127.0.0.1:80",
+            "http://127.0.0.1",
+            "http://localhost:80",
+            "http://localhost",
+            "http://localhost:3000",
+            "http://localhost:5173",
+            "http://127.0.0.1:3000"
+        ));
+        
+        // Keep origin patterns for additional flexibility (fallback for non-credential requests)
         corsConfig.setAllowedOriginPatterns(Arrays.asList(
             "http://localhost:*",
             "http://127.0.0.1:*",

@@ -32,54 +32,65 @@ OpenShop implements a sophisticated microservices architecture with event-driven
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    React Frontend (Vite)                     │
-│                      http://localhost:5173                   │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
+│                  React Frontend (Vite)                       │
+│                    http://localhost:5173                     │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ HTTP/HTTPS
+                           ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                      API Gateway (8080)                      │
-│              Spring Cloud Gateway + JWT Auth                 │
-└─────────────────────────────────────────────────────────────┘
-                              │
-        ┌─────────────────────┼─────────────────────┐
-        ▼                     ▼                     ▼
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│ User Service │     │   Product    │     │     Cart     │
-│   (8081)     │     │   Service    │     │   Service    │
-│              │     │   (8082)     │     │   (8085)     │
-│ PostgreSQL   │     │ PostgreSQL   │     │ PostgreSQL   │
-│ (5432)       │     │ (5433)       │     │ (5435)       │
-└──────────────┘     └──────────────┘     └──────────────┘
-                              │
-                              │ GraphQL API
-                              │
-        ┌─────────────────────┼─────────────────────┐
-        ▼                     ▼                     ▼
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│    Order     │     │  Inventory   │     │   Payment    │
-│   Service    │     │   Service    │     │   Service    │
-│   (8083)     │     │   (8086)     │     │   (8084)     │
-│ PostgreSQL   │     │ PostgreSQL   │     │ PostgreSQL   │
-│ (5434)       │     │ (5436)       │     │ (5437)       │
-└──────────────┘     └──────────────┘     └──────────────┘
-        │
-        │ Kafka Event-Driven Saga
-        │
-        ▼
-┌─────────────────────────────────────────┐
-│         Apache Kafka (9092)             │
-│         Zookeeper (2181)                │
-└─────────────────────────────────────────┘
-        │
-        ▼
-┌──────────────┐     ┌──────────────┐
-│ Notification │     │   Shipping   │
-│   Service    │     │   Service    │
-│   (8087)     │     │   (8088)     │
-│ PostgreSQL   │     │ PostgreSQL   │
-│ (5438)       │     │ (5439)       │
-└──────────────┘     └──────────────┘
+│                   API Gateway (Port 8080)                    │
+│         Spring Cloud Gateway + JWT Authentication            │
+│  - Routes requests to services                               │
+│  - Validates JWT tokens                                      │
+│  - Propagates user context (X-User-Id, X-User-Role)         │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+        ┌──────────────────┼──────────────────┐
+        │                  │                  │
+        ▼                  ▼                  ▼
+┌─────────────┐   ┌─────────────┐   ┌─────────────┐
+│    User     │   │   Product   │   │    Cart     │
+│  Service    │   │   Service   │   │  Service    │
+│  (8081)     │   │  (8082)     │   │  (8085)     │
+│             │   │             │   │             │
+│ PostgreSQL  │   │ PostgreSQL  │   │ PostgreSQL  │
+│   (5432)    │   │   (5433)    │   │   (5435)    │
+└─────────────┘   └──────┬──────┘   └─────────────┘
+                         │ GraphQL
+                         │
+        ┌────────────────┼────────────────┐
+        ▼                ▼                ▼
+┌─────────────┐   ┌─────────────┐   ┌─────────────┐
+│    Order    │   │  Inventory  │   │   Payment   │
+│  Service    │   │  Service    │   │  Service    │
+│  (8083)     │   │  (8086)     │   │  (8084)     │
+│             │   │             │   │             │
+│ PostgreSQL  │   │ PostgreSQL  │   │ PostgreSQL  │
+│   (5434)    │   │   (5436)    │   │   (5437)    │
+└──────┬──────┘   └──────┬──────┘   └──────┬──────┘
+       │                 │                 │
+       └─────────────────┼─────────────────┘
+                         │ Kafka Events (Saga Pattern)
+                         ▼
+┌──────────────────────────────────────────────────────────────┐
+│           Apache Kafka (Port 9092) + Zookeeper               │
+│  Topics:                                                      │
+│  - order.payment.request / payment.order.response            │
+│  - order.inventory.reserve.request / response                │
+│  - order.shipping.request / shipping.order.response          │
+│  - payment.refund.request / inventory.release.request        │
+└─────────────────────────┬────────────────────────────────────┘
+                          │
+        ┌─────────────────┼─────────────────┐
+        ▼                                   ▼
+┌─────────────┐                    ┌─────────────┐
+│Notification │                    │  Shipping   │
+│  Service    │                    │  Service    │
+│  (8087)     │                    │  (8088)     │
+│             │                    │             │
+│ PostgreSQL  │                    │ PostgreSQL  │
+│   (5438)    │                    │   (5439)    │
+└─────────────┘                    └─────────────┘
 ```
 
 ### Core Components
